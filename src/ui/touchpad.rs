@@ -33,7 +33,7 @@ impl DS4UApp {
             painter.rect_stroke(
                 rect,
                 rounding,
-                Stroke::new(1.5, c.accent()),
+                Stroke::new(1.5_f32, c.accent()),
                 egui::StrokeKind::Outside,
             );
         } else {
@@ -41,7 +41,7 @@ impl DS4UApp {
             painter.rect_stroke(
                 rect,
                 rounding,
-                Stroke::new(1.0, Color32::WHITE),
+                Stroke::new(1.0_f32, Color32::WHITE),
                 egui::StrokeKind::Outside,
             );
         }
@@ -52,7 +52,7 @@ impl DS4UApp {
                 let ny = pt.y as f32 / TOUCHPAD_MAX_Y as f32;
                 let p = pos2(rect.min.x + nx * w, rect.min.y + ny * h);
                 painter.circle_filled(p, 9.0, c.accent());
-                painter.circle_stroke(p, 9.0, Stroke::new(1.0, Color32::WHITE));
+                painter.circle_stroke(p, 9.0, Stroke::new(1.0_f32, Color32::WHITE));
                 painter.text(
                     p + vec2(12.0, -12.0),
                     egui::Align2::LEFT_BOTTOM,

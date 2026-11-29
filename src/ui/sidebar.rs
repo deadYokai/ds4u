@@ -8,6 +8,7 @@ use crate::ui::widgets::{accent_alpha, sep_color};
 
 const NAV: &[(Section, &str)] = &[
     (Section::Inputs, "Inputs"),
+    (Section::Buttons, "Mapping"),
     (Section::Sticks, "Sticks"),
     (Section::Triggers, "Triggers"),
     (Section::Haptics, "Haptics"),
@@ -189,6 +190,7 @@ impl DS4UApp {
     pub(crate) fn render_header(&mut self, ui: &mut Ui) {
         let title = match self.active_section {
             Section::Inputs => "Controller Inputs",
+            Section::Buttons => "Button Mapping",
             Section::Sticks => "Analog Sticks",
             Section::Triggers => "Adaptive Triggers",
             Section::Haptics => "Haptics & Vibration",

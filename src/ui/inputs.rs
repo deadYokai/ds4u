@@ -247,7 +247,7 @@ impl DS4UApp {
                     painter.rect_stroke(
                         tp_rect,
                         rounding,
-                        Stroke::new(1.5, c.accent()),
+                        Stroke::new(1.5_f32, c.accent()),
                         StrokeKind::Outside,
                     );
                 }
@@ -260,7 +260,7 @@ impl DS4UApp {
                             + (pt.y as f32 / TOUCHPAD_MAX_Y as f32) * tp_h;
                         let dot = map(svgx, svgy);
                         painter.circle_filled(dot, 2.5 * scale, c.accent());
-                        painter.circle_stroke(dot, 2.5 * scale, Stroke::new(0.8, Color32::WHITE));
+                        painter.circle_stroke(dot, 2.5 * scale, Stroke::new(0.8_f32, Color32::WHITE));
                     }
                 }
             }
@@ -366,7 +366,7 @@ impl DS4UApp {
             } else {
                 Color32::TRANSPARENT
             },
-            stroke: PathStroke::new(1.0, stroke_color),
+            stroke: PathStroke::new(1.0_f32, stroke_color),
         };
 
         p.add(s);
@@ -394,7 +394,7 @@ impl DS4UApp {
         p.rect_stroke(
             rect,
             rounding,
-            Stroke::new(1.0, Color32::WHITE),
+            Stroke::new(1.0_f32, Color32::WHITE),
             egui::StrokeKind::Outside,
         );
     }
@@ -414,7 +414,7 @@ impl DS4UApp {
         };
 
         p.circle_filled(center, radius, fill);
-        p.circle_stroke(center, radius, Stroke::new(1.5, stroke_color));
+        p.circle_stroke(center, radius, Stroke::new(1.5_f32, stroke_color));
     }
 
     fn render_live_stick(
@@ -435,7 +435,7 @@ impl DS4UApp {
                 Color32::TRANSPARENT
             },
         );
-        p.circle_stroke(center, radius, egui::Stroke::new(1.0, Color32::WHITE));
+        p.circle_stroke(center, radius, egui::Stroke::new(1.0_f32, Color32::WHITE));
 
         if deadzone > 0.0 {
             p.circle_filled(
@@ -454,6 +454,6 @@ impl DS4UApp {
             center.y + ny * (radius - inset),
         );
         p.circle_filled(dot, dot_r, colors[0]);
-        p.circle_stroke(dot, dot_r, egui::Stroke::new(1.0, colors[2]));
+        p.circle_stroke(dot, dot_r, egui::Stroke::new(1.0_f32, colors[2]));
     }
 }

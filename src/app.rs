@@ -1,5 +1,6 @@
 use hidapi::HidApi;
 use std::{
+    collections::{HashMap, HashSet},
     sync::{self, Arc, Mutex, mpsc},
     thread::{self, sleep},
     time::{Duration, Instant},
@@ -12,6 +13,7 @@ use crate::{
     dualsense::{self, BatteryInfo, DeviceInfo, DualSense},
     firmware_controller::FirmwareController,
     input_poller::InputPoller,
+    inputs::Button,
     ipc::{IpcClient, socket_path},
     profiles::{Profile, ProfileManager, TriggerConfig},
     settings::{Settings, SettingsManager},
@@ -57,6 +59,8 @@ pub(crate) struct DS4UApp {
     pub(crate) vibration: VibrationSettings,
     pub(crate) gyro: GyroState,
     pub(crate) touchpad: TouchpadState,
+    pub(crate) button_remap: HashMap<Button, Button>,
+    pub(crate) disabled_buttons: HashSet<Button>,
     pub(crate) haptic_state: HapticState,
 
     pub(crate) firmware: FirmwareController,
@@ -173,6 +177,9 @@ impl DS4UApp {
                 natural_scrolling: false,
                 sensitivity: 1.0,
             },
+
+            button_remap: HashMap::new(),
+            disabled_buttons: HashSet::new(),
 
             haptic_state: HapticState {
                 pattern: HapticPattern::None,
@@ -773,6 +780,9 @@ impl DS4UApp {
         self.touchpad.natural_scrolling = profile.touchpad_natural_scrolling;
         self.touchpad.sensitivity = profile.touchpad_sensitivity;
 
+        self.button_remap = profile.button_remapping.clone();
+        self.disabled_buttons = profile.disabled_buttons.clone();
+
         self.haptic_state.pattern = profile.haptic_pattern;
         self.haptic_state.strength = profile.haptic_strength;
         self.haptic_state.speed = profile.haptic_speed;
@@ -832,6 +842,9 @@ impl DS4UApp {
         profile.touchpad_tap_to_click = self.touchpad.tap_to_click;
         profile.touchpad_natural_scrolling = self.touchpad.natural_scrolling;
         profile.touchpad_sensitivity = self.touchpad.sensitivity;
+
+        profile.button_remapping = self.button_remap.clone();
+        profile.disabled_buttons = self.disabled_buttons.clone();
 
         profile.haptic_pattern = self.haptic_state.pattern;
         profile.haptic_strength = self.haptic_state.strength;
@@ -1121,6 +1134,8 @@ impl DS4UApp {
         t.touchpad_mode = self.touchpad.mode;
         t.trigger_left = self.triggers.left.deadband.clone();
         t.trigger_right = self.triggers.right.deadband.clone();
+        t.button_remap = self.button_remap.clone();
+        t.disabled_buttons = self.disabled_buttons.clone();
 
         self.input_transform = t.clone();
 

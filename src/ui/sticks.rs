@@ -62,13 +62,13 @@ impl DS4UApp {
             radius,
             if pressed { c.accent() } else { c.extreme_bg() },
         );
-        painter.circle_stroke(center, radius, Stroke::new(1.0, Color32::WHITE));
+        painter.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::WHITE));
 
         if outer < 1.0 {
             painter.circle_stroke(
                 center,
                 radius * outer.clamp(0.0, 1.0),
-                Stroke::new(1.0, c.warning()),
+                Stroke::new(1.0_f32, c.warning()),
             );
         }
 
@@ -88,7 +88,7 @@ impl DS4UApp {
                 center.y + ny * (radius - 10.0),
             );
             painter.circle_filled(dot, 8.0, c.accent());
-            painter.circle_stroke(dot, 8.0, Stroke::new(1.0, Color32::WHITE));
+            painter.circle_stroke(dot, 8.0, Stroke::new(1.0_f32, Color32::WHITE));
         }
     }
 
@@ -109,7 +109,7 @@ impl DS4UApp {
         painter.rect_stroke(
             rect,
             6.0,
-            egui::Stroke::new(1.5, c.widget_inactive()),
+            egui::Stroke::new(1.5_f32, c.widget_inactive()),
             egui::StrokeKind::Outside,
         );
 
@@ -123,17 +123,17 @@ impl DS4UApp {
             let y = plot_rect.min.y + t * plot_rect.height();
             painter.line_segment(
                 [pos2(x, plot_rect.min.y), pos2(x, plot_rect.max.y)],
-                egui::Stroke::new(0.5, c.widget_inactive()),
+                egui::Stroke::new(0.5_f32, c.widget_inactive()),
             );
             painter.line_segment(
                 [pos2(plot_rect.min.x, y), pos2(plot_rect.max.x, y)],
-                egui::Stroke::new(0.5, c.widget_inactive()),
+                egui::Stroke::new(0.5_f32, c.widget_inactive()),
             );
         }
 
         painter.line_segment(
             [plot_rect.left_bottom(), plot_rect.right_top()],
-            egui::Stroke::new(1.0, c.widget_inactive()),
+            egui::Stroke::new(1.0_f32, c.widget_inactive()),
         );
 
         let dz_x = plot_rect.min.x + deadzone.clamp(0.0, 1.0) * plot_rect.width();
@@ -161,7 +161,7 @@ impl DS4UApp {
         }
 
         for w in points.windows(2) {
-            painter.line_segment([w[0], w[1]], egui::Stroke::new(2.0, c.accent()));
+            painter.line_segment([w[0], w[1]], egui::Stroke::new(2.0_f32, c.accent()));
         }
 
         let font = egui::FontId::proportional(9.0);
@@ -356,7 +356,7 @@ impl DS4UApp {
                     let max_y = left.max.y.max(right.max.y);
                     ui.painter().line_segment(
                         [pos2(sep_x, left.min.y), pos2(sep_x, max_y)],
-                        egui::Stroke::new(1.0, crate::ui::widgets::sep_color(&c)),
+                        egui::Stroke::new(1.0_f32, crate::ui::widgets::sep_color(&c)),
                     );
                 });
                 ds_section(ui, &c, "Options");

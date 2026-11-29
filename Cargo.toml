@@ -12,19 +12,18 @@ keywords = ["dualsense", "controller"]
 [dependencies]
 anyhow = "1.0.104"
 crc = "3.4.0"
-dirs = "6.0.0"
-eframe = { version = "0.33.3", features = ["wgpu"] }
-egui = "0.33.3"
-egui_extras = { version = "0.33.3", features = ["svg", "svg_text", "file"] }
-rfd = "0.17.2"
+dirs = "7.0.0"
+eframe = { version = "0.37.0", features = ["wgpu"] }
+egui = "0.37.0"
+egui_extras = { version = "0.37.0", features = ["svg", "svg_text", "file"] }
+rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
 ureq = { version = "3.5.2", features = ["native-tls", "json"] }
 hidapi = { version = "2.6.7", default-features = false, features = [
-  "linux-native",
+  "linux-native-basic-udev",
 ] }
-udev = "0.9.3"
-alsa = "0.11.0"
+alsa = "0.12.1"
 rustix = { version = "1.1.6", features = ["event"] }
 evdev = "0.13.2"
 

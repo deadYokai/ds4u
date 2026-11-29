@@ -12,7 +12,7 @@ const REPEAT_INITIAL: Duration = Duration::from_millis(350);
 const REPEAT_INTERVAL: Duration = Duration::from_millis(130);
 
 pub(crate) fn nav_focus_id() -> Id {
-    Id::new("ds4u::nav_focus")
+    Id::unique("ds4u::nav_focus")
 }
 
 #[derive(Clone, Default)]

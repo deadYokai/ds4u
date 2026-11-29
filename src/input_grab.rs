@@ -1,5 +1,5 @@
 use std::{
-    ffi::OsStr,
+    fs,
     path::{Path, PathBuf},
 };
 
@@ -20,48 +20,30 @@ impl InputGrab {
             return Self { devices };
         };
 
-        let mut en = match udev::Enumerator::new() {
+        let entries = match fs::read_dir("/sys/class/input") {
             Ok(e) => e,
             Err(e) => {
-                eprintln!("{TAG} input grab: udev enumerator failed: {e}");
-                return Self { devices };
-            }
-        };
-        if en.match_subsystem("input").is_err() {
-            return Self { devices };
-        }
-        let found = match en.scan_devices() {
-            Ok(d) => d,
-            Err(e) => {
-                eprintln!("{TAG} input grab: scan failed: {e}");
+                eprintln!("{TAG} input grab: cannot read /sys/class/input: {e}");
                 return Self { devices };
             }
         };
 
-        for dev in found {
-            let Some(devnode) = dev.devnode() else {
+        for entry in entries.flatten() {
+            let name = entry.file_name();
+            let Some(name) = name.to_str().filter(|n| n.starts_with("event")) else {
                 continue;
             };
-            let is_event = devnode
-                .file_name()
-                .and_then(OsStr::to_str)
-                .is_some_and(|n| n.starts_with("event"));
-            if !is_event {
-                continue;
-            }
 
-            if dev.syspath().to_string_lossy().contains("/virtual/") {
-                continue;
-            }
-
-            let Ok(Some(parent)) = dev.parent_with_subsystem("hid") else {
+            let Ok(real) = fs::canonicalize(entry.path()) else {
                 continue;
             };
-            if parent.syspath() != target {
+            if real.to_string_lossy().contains("/virtual/") || !real.starts_with(&target) {
                 continue;
             }
 
-            let mut device = match Device::open(devnode) {
+            let devnode = Path::new("/dev/input").join(name);
+
+            let mut device = match Device::open(&devnode) {
                 Ok(d) => d,
                 Err(e) => {
                     eprintln!("{TAG} could not open {}: {}", devnode.display(), e);
@@ -86,15 +68,8 @@ impl InputGrab {
 }
 
 fn hid_parent_syspath(hidraw_path: &str) -> Option<PathBuf> {
-    let mut en = udev::Enumerator::new().ok()?;
-    en.match_subsystem("hidraw").ok()?;
-    for dev in en.scan_devices().ok()? {
-        if dev.devnode().is_some_and(|n| n == Path::new(hidraw_path)) {
-            let parent = dev.parent_with_subsystem("hid").ok()??;
-            return Some(parent.syspath().to_path_buf());
-        }
-    }
-    None
+    let name = Path::new(hidraw_path).file_name()?;
+    fs::canonicalize(Path::new("/sys/class/hidraw").join(name).join("device")).ok()
 }
 
 impl Drop for InputGrab {

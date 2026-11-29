@@ -45,7 +45,7 @@ fn paint_focus_ring(ui: &Ui, rect: Rect) {
     ui.painter().rect_stroke(
         rect.expand(3.0),
         CornerRadius::same(4),
-        Stroke::new(2.0, accent),
+        Stroke::new(2.0_f32, accent),
         egui::StrokeKind::Outside,
     );
     ui.scroll_to_rect(rect.expand(8.0), None);
@@ -272,7 +272,7 @@ pub fn ds_slider_inner(
     } else {
         (8.0, 180)
     };
-    p.circle_stroke(thumb, r + 0.5, Stroke::new(2.0, accent_alpha(c, ring_a)));
+    p.circle_stroke(thumb, r + 0.5, Stroke::new(2.0_f32, accent_alpha(c, ring_a)));
     p.circle_filled(thumb, r, with_alpha(c.text(), 238));
     if hit.focused {
         paint_focus_ring(ui, rect);
@@ -307,7 +307,7 @@ pub fn ds_toggle(ui: &mut Ui, c: &ThemeColors, on: &mut bool) -> Response {
         p.rect_stroke(
             rect,
             CornerRadius::same(13),
-            Stroke::new(1.0, accent_alpha(c, 200)),
+            Stroke::new(1.0_f32, accent_alpha(c, 200)),
             egui::StrokeKind::Outside,
         );
     }
@@ -405,7 +405,7 @@ pub fn ds_pill_button(ui: &mut Ui, c: &ThemeColors, label: &str, active: bool) -
     p.rect_stroke(
         rect,
         CornerRadius::same(3),
-        Stroke::new(1.5, stroke_col),
+        Stroke::new(1.5_f32, stroke_col),
         egui::StrokeKind::Inside,
     );
     p.text(
@@ -435,7 +435,7 @@ pub fn ds_swatch(ui: &mut Ui, color: Color32, active: bool) -> DsClick {
         p.rect_stroke(
             rect.expand(2.0),
             CornerRadius::same(5),
-            Stroke::new(1.5, ring),
+            Stroke::new(1.5_f32, ring),
             egui::StrokeKind::Outside,
         );
     }

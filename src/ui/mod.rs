@@ -1,7 +1,6 @@
 use eframe::App;
 use egui::{
-    CentralPanel, Color32, Image, Margin, RichText, SidePanel, TopBottomPanel, Ui,
-    containers::Frame, include_image,
+    CentralPanel, Color32, Image, Margin, Panel, RichText, Ui, containers::Frame, include_image,
 };
 use std::time::{Duration, Instant};
 
@@ -11,6 +10,7 @@ use crate::state::Section;
 use crate::style::apply_style;
 
 pub mod audio;
+pub mod buttons;
 pub mod firmware;
 pub mod gyroscope;
 pub mod haptics;
@@ -35,6 +35,7 @@ impl DS4UApp {
             Section::Audio => self.render_audio_settings(ui),
             Section::Advanced => self.render_advanced(ui),
             Section::Inputs => self.render_inputs_section(ui),
+            Section::Buttons => self.render_buttons_section(ui),
             Section::Settings => self.render_settings_section(ui),
             Section::Gyroscope => self.render_gyroscope_section(ui),
             Section::Touchpad => self.render_touchpad_section(ui),
@@ -90,8 +91,10 @@ impl DS4UApp {
 }
 
 impl App for DS4UApp {
-    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+        let ctx = ui.ctx().clone();
         self.egui_ctx = Some(ctx.clone());
+
         if !self.is_connected() {
             if self.last_connection_check.elapsed() > Duration::from_millis(200) {
                 self.check_for_controller();
@@ -119,13 +122,14 @@ impl App for DS4UApp {
                 if let Some(mut state) = states.into_iter().last() {
                     if needs_input && !self.using_daemon() {
                         self.input_transform.apply(&mut state);
+                        self.local_gyro.process(&mut state.gyro);
                     }
                     self.input.controller_state = Some(state);
                 }
             } else if self.input.polling {
                 self.stop_input_polling();
             }
-            self.handle_controller_nav(ctx);
+            self.handle_controller_nav(&ctx);
 
             if needs_input || self.active_section == Section::Haptics {
                 ctx.request_repaint();
@@ -147,11 +151,11 @@ impl App for DS4UApp {
 
         self.check_firmware_progress();
 
-        apply_style(ctx, &self.theme);
+        apply_style(&ctx, &self.theme);
 
         let c = self.theme.colors.clone();
-        TopBottomPanel::top("statusbar")
-            .exact_height(40.0)
+        Panel::top("statusbar")
+            .exact_size(40.0)
             .frame(
                 Frame::NONE
                     .fill(c.window_bg())
@@ -161,32 +165,38 @@ impl App for DS4UApp {
                         top: 0,
                         bottom: 0,
                     })
-                    .stroke(egui::Stroke::new(1.0, crate::ui::widgets::sep_color(&c))),
+                    .stroke(egui::Stroke::new(
+                        1.0_f32,
+                        crate::ui::widgets::sep_color(&c),
+                    )),
             )
-            .show(ctx, |ui| self.render_statusbar(ui));
+            .show(ui, |ui| self.render_statusbar(ui));
 
-        SidePanel::left("ds_sidebar")
-            .exact_width(200.0)
+        Panel::left("ds_sidebar")
+            .exact_size(200.0)
             .resizable(false)
             .frame(Frame::NONE.fill(c.panel_bg()))
-            .show(ctx, |ui| self.render_sidebar(ui));
+            .show(ui, |ui| self.render_sidebar(ui));
 
         if self.is_connected() {
-            TopBottomPanel::top("header")
-                .exact_height(58.0)
+            Panel::top("header")
+                .exact_size(58.0)
                 .frame(
                     Frame::NONE
                         .fill(c.window_bg())
                         .inner_margin(Margin::symmetric(28, 0))
-                        .stroke(egui::Stroke::new(1.0, crate::ui::widgets::sep_color(&c))),
+                        .stroke(egui::Stroke::new(
+                            1.0_f32,
+                            crate::ui::widgets::sep_color(&c),
+                        )),
                 )
-                .show(ctx, |ui| self.render_header(ui));
+                .show(ui, |ui| self.render_header(ui));
         }
 
-        self.focus_begin_frame(ctx);
+        self.focus_begin_frame(&ctx);
         CentralPanel::default()
             .frame(Frame::NONE.fill(c.window_bg()))
-            .show(ctx, |ui| {
+            .show(ui, |ui| {
                 let bg = ui.available_rect_before_wrap();
                 crate::ui::widgets::paint_dotgrid(ui, bg);
                 if self.is_connected() || self.active_section == Section::Settings {
@@ -195,7 +205,7 @@ impl App for DS4UApp {
                     self.render_connection(ui);
                 }
             });
-        self.focus_end_frame(ctx);
+        self.focus_end_frame(&ctx);
 
         if self.firmware.updating {
             ctx.request_repaint();

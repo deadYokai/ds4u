@@ -24,6 +24,7 @@ pub(crate) enum Section {
     Gyroscope,
     Touchpad,
     Profiles,
+    Buttons
 }
 
 pub(crate) struct LightbarState {

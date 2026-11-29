@@ -54,7 +54,7 @@ impl DS4UApp {
         painter.rect_stroke(
             rect,
             rounding,
-            Stroke::new(1.0, Color32::WHITE),
+            Stroke::new(1.0_f32, Color32::WHITE),
             StrokeKind::Outside,
         );
 
@@ -70,7 +70,7 @@ impl DS4UApp {
             let y = bottom - frac * plot_h;
             painter.line_segment(
                 [pos2(left, y), pos2(right, y)],
-                Stroke::new(0.4, c.widget_inactive()),
+                Stroke::new(0.4_f32, c.widget_inactive()),
             );
         }
 
@@ -85,16 +85,16 @@ impl DS4UApp {
             let y = bottom - val * plot_h;
             points.push(pos2(x, y));
         }
-        painter.add(egui::Shape::line(points, Stroke::new(2.0, c.accent())));
+        painter.add(egui::Shape::line(points, Stroke::new(2.0_f32, c.accent())));
 
         painter.line_segment(
             [pos2(right, top), pos2(right, bottom)],
-            Stroke::new(0.6, c.text_dim()),
+            Stroke::new(0.6_f32, c.text_dim()),
         );
         let current = haptic_intensity(pattern, strength, speed, time);
         let dot = pos2(right, bottom - current * plot_h);
         painter.circle_filled(dot, 5.0, c.accent());
-        painter.circle_stroke(dot, 5.0, Stroke::new(1.0, Color32::WHITE));
+        painter.circle_stroke(dot, 5.0, Stroke::new(1.0_f32, Color32::WHITE));
     }
 
     pub(crate) fn render_haptics_settings(&mut self, ui: &mut Ui) {

@@ -1,0 +1,182 @@
+use egui::{RichText, Ui};
+
+use crate::app::DS4UApp;
+use crate::inputs::Button;
+use crate::ui::widgets::{ds_label, ds_pill_button, ds_row, ds_section, ds_toggle};
+
+fn button_label(b: &Button) -> &'static str {
+    match b {
+        Button::Square => "Square",
+        Button::Cross => "Cross",
+        Button::Circle => "Circle",
+        Button::Triangle => "Triangle",
+        Button::L1 => "L1",
+        Button::R1 => "R1",
+        Button::L2 => "L2",
+        Button::R2 => "R2",
+        Button::L3 => "L3 (stick click)",
+        Button::R3 => "R3 (stick click)",
+        Button::Create => "Create",
+        Button::Options => "Options",
+        Button::PS => "PS",
+        Button::Touchpad => "Touchpad click",
+        Button::Mute => "Mute",
+        Button::DPadUp => "D-Pad Up",
+        Button::DPadRight => "D-Pad Right",
+        Button::DPadDown => "D-Pad Down",
+        Button::DPadLeft => "D-Pad Left",
+    }
+}
+
+const ALL_BUTTONS: &[Button] = &[
+    Button::Square,
+    Button::Cross,
+    Button::Circle,
+    Button::Triangle,
+    Button::L1,
+    Button::R1,
+    Button::L2,
+    Button::R2,
+    Button::L3,
+    Button::R3,
+    Button::Create,
+    Button::Options,
+    Button::PS,
+    Button::Touchpad,
+    Button::Mute,
+    Button::DPadUp,
+    Button::DPadRight,
+    Button::DPadDown,
+    Button::DPadLeft,
+];
+
+const FACE: &[Button] = &[
+    Button::Triangle,
+    Button::Circle,
+    Button::Cross,
+    Button::Square,
+];
+const SHOULDERS: &[Button] = &[Button::L1, Button::R1, Button::L2, Button::R2];
+const STICK_CLICKS: &[Button] = &[Button::L3, Button::R3];
+const DPAD: &[Button] = &[
+    Button::DPadUp,
+    Button::DPadRight,
+    Button::DPadDown,
+    Button::DPadLeft,
+];
+const SYSTEM: &[Button] = &[
+    Button::Create,
+    Button::Options,
+    Button::PS,
+    Button::Touchpad,
+    Button::Mute,
+];
+
+const GROUPS: &[(&str, &[Button])] = &[
+    ("Face Buttons", FACE),
+    ("Shoulders & Triggers", SHOULDERS),
+    ("Stick Clicks", STICK_CLICKS),
+    ("D-Pad", DPAD),
+    ("System", SYSTEM),
+];
+
+impl DS4UApp {
+    fn remap_combo(ui: &mut Ui, id_source: String, current: &mut Button) -> bool {
+        let mut changed = false;
+        egui::ComboBox::from_id_salt(id_source)
+            .selected_text(button_label(current))
+            .width(170.0)
+            .show_ui(ui, |ui| {
+                for b in ALL_BUTTONS {
+                    if ui
+                        .selectable_value(current, b.clone(), button_label(b))
+                        .changed()
+                    {
+                        changed = true;
+                    }
+                }
+            });
+        changed
+    }
+
+    pub(crate) fn render_buttons_section(&mut self, ui: &mut Ui) {
+        let c = self.theme.colors.clone();
+        let mut changed = false;
+
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    ui.add_space(crate::ui::widgets::ROW_PAD_X);
+                    ui.label(
+                        RichText::new(
+                            "Remap any physical button to act as another, or disable it entirely. \
+                             A disabled button is dropped before any remap is applied.",
+                        )
+                        .size(13.0)
+                        .italics()
+                        .color(c.text_dim()),
+                    );
+                });
+
+                for (title, group) in GROUPS {
+                    ds_section(ui, &c, title);
+                    for btn in *group {
+                        let mut target = self
+                            .button_remap
+                            .get(btn)
+                            .cloned()
+                            .unwrap_or_else(|| btn.clone());
+                        let mut enabled = !self.disabled_buttons.contains(btn);
+                        let initial_target = target.clone();
+                        let initial_enabled = enabled;
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, button_label(btn));
+                            ui.add_enabled_ui(enabled, |ui| {
+                                Self::remap_combo(
+                                    ui,
+                                    format!("remap_{}", button_label(btn)),
+                                    &mut target,
+                                );
+                            });
+                            ui.add_space(16.0);
+                            ds_toggle(ui, &c, &mut enabled);
+                        });
+
+                        if target != initial_target {
+                            if target == *btn {
+                                self.button_remap.remove(btn);
+                            } else {
+                                self.button_remap.insert(btn.clone(), target);
+                            }
+                            changed = true;
+                        }
+                        if enabled != initial_enabled {
+                            if enabled {
+                                self.disabled_buttons.remove(btn);
+                            } else {
+                                self.disabled_buttons.insert(btn.clone());
+                            }
+                            changed = true;
+                        }
+                    }
+                }
+
+                ds_section(ui, &c, "Actions");
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Reset");
+                    if ds_pill_button(ui, &c, "Clear all remaps and disables", false).clicked() {
+                        self.button_remap.clear();
+                        self.disabled_buttons.clear();
+                        changed = true;
+                    }
+                });
+            });
+
+        if changed {
+            self.apply_input_transform();
+            self.sync_profile();
+        }
+    }
+}

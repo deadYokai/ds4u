@@ -16,20 +16,20 @@ impl DS4UApp {
             let radius = size * 0.5 - 4.0;
 
             p.circle_filled(center, radius, c.extreme_bg());
-            p.circle_stroke(center, radius, Stroke::new(1.0, Color32::WHITE));
+            p.circle_stroke(center, radius, Stroke::new(1.0_f32, Color32::WHITE));
             p.line_segment(
                 [
                     pos2(center.x - radius, center.y),
                     pos2(center.x + radius, center.y),
                 ],
-                Stroke::new(0.5, c.widget_inactive()),
+                Stroke::new(0.5_f32, c.widget_inactive()),
             );
             p.line_segment(
                 [
                     pos2(center.x, center.y - radius),
                     pos2(center.x, center.y + radius),
                 ],
-                Stroke::new(0.5, c.widget_inactive()),
+                Stroke::new(0.5_f32, c.widget_inactive()),
             );
 
             let ax = (accel[0] as f32 / 8192.0).clamp(-1.0, 1.0);
@@ -39,7 +39,7 @@ impl DS4UApp {
                 center.y + az * (radius - 10.0),
             );
             p.circle_filled(dot, 8.0, c.accent());
-            p.circle_stroke(dot, 8.0, Stroke::new(1.0, Color32::WHITE));
+            p.circle_stroke(dot, 8.0, Stroke::new(1.0_f32, Color32::WHITE));
 
             ui.add_space(12.0);
 
@@ -57,7 +57,7 @@ impl DS4UApp {
                         p.rect_stroke(
                             bar_rect,
                             3.0,
-                            Stroke::new(1.0, Color32::WHITE),
+                            Stroke::new(1.0_f32, Color32::WHITE),
                             egui::StrokeKind::Outside,
                         );
                         let center_x = bar_rect.center().x;
@@ -66,7 +66,7 @@ impl DS4UApp {
                                 pos2(center_x, bar_rect.min.y),
                                 pos2(center_x, bar_rect.max.y),
                             ],
-                            Stroke::new(0.5, c.text_dim()),
+                            Stroke::new(0.5_f32, c.text_dim()),
                         );
                         let n = (val as f32 / 32768.0).clamp(-1.0, 1.0);
                         let half = bar_rect.width() * 0.5;

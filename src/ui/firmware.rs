@@ -42,7 +42,7 @@ fn paint_badge(
     p.circle_filled(center, radius * 1.45, with_alpha(fill, 22));
     p.circle_filled(center, radius * 1.20, with_alpha(fill, 52));
     p.circle_filled(center, radius, fill);
-    p.circle_stroke(center, radius, Stroke::new(1.5, with_alpha(fill, 210)));
+    p.circle_stroke(center, radius, Stroke::new(1.5_f32, with_alpha(fill, 210)));
     glyph(p, center, radius * 0.95, glyph_col);
 }
 
@@ -207,7 +207,7 @@ impl DS4UApp {
             let (bar_rect, _) = ui.allocate_exact_size(vec2(bar_w, ROW_HEIGHT), Sense::hover());
             let target = progress as f32 / 100.0;
             let smoothed = ui.ctx().animate_value_with_time(
-                egui::Id::new("ds4u_fw_progress_anim"),
+                egui::Id::unique("ds4u_fw_progress_anim"),
                 target.clamp(0.0, 1.0),
                 0.25,
             );

@@ -10,7 +10,6 @@ use std::{
 };
 
 use hidapi::HidApi;
-use rustix::event::{PollFd, PollFlags, poll};
 
 use crate::{
     common::{HapticPattern, LightbarEffect},
@@ -247,10 +246,6 @@ pub fn run_daemon() {
     }
     {
         let s = Arc::clone(&state);
-        thread::spawn(move || hotplug_thread(s));
-    }
-    {
-        let s = Arc::clone(&state);
         thread::spawn(move || effect_loop(s));
     }
     {
@@ -353,8 +348,12 @@ fn reconcile(state: &Arc<DaemonState>, api: &HidApi, found: &[DeviceDesc]) {
         if dev.is_some() {
             continue;
         }
-        let Ok(mut ds) = DualSense::open_desc(api, desc) else {
-            continue;
+        let mut ds = match DualSense::open_desc(api, desc) {
+            Ok(ds) => ds,
+            Err(e) => {
+                eprintln!("{} open failed for {} ({}): {}", TAG, slot.id, desc.path, e);
+                continue;
+            }
         };
         println!("{} controller connected: {}", TAG, slot.id);
 
@@ -396,47 +395,6 @@ fn device_connection_loop(state: Arc<DaemonState>) {
             signaled = g;
         }
         *signaled = false;
-    }
-}
-
-fn hotplug_thread(state: Arc<DaemonState>) {
-    let socket = match udev::MonitorBuilder::new()
-        .and_then(|b| b.match_subsystem("hidraw"))
-        .and_then(|b| b.listen())
-    {
-        Ok(s) => s,
-        Err(e) => {
-            eprintln!(
-                "{} udev monitor unavailable: {} (falling back to polling)",
-                TAG, e
-            );
-            return;
-        }
-    };
-
-    println!("{} udev hotplug watcher active", TAG);
-
-    loop {
-        let mut fds = [PollFd::new(&socket, PollFlags::IN)];
-        if poll(&mut fds, None).is_err() {
-            sleep(Duration::from_secs(1));
-            continue;
-        }
-
-        let mut interesting = false;
-        for ev in socket.iter() {
-            use udev::EventType;
-            if matches!(
-                ev.event_type(),
-                EventType::Add | EventType::Remove | EventType::Bind | EventType::Unbind
-            ) {
-                interesting = true;
-            }
-        }
-
-        if interesting {
-            signal_hotplug(&state);
-        }
     }
 }
 
@@ -524,7 +482,9 @@ fn slot_worker(state: Arc<DaemonState>, slot: Arc<Slot>) {
             grabbed = true;
         }
 
-        let Some(p) = polled else { continue };
+        let Some(mut p) = polled else { continue };
+
+        wlock(&slot.inner).gyro.process(&mut p.state.gyro);
 
         *mlock(&slot.latest_input) = Some(LatestInput {
             state: p.state,

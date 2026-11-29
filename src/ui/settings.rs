@@ -52,7 +52,7 @@ impl DS4UApp {
                             p.rect_stroke(
                                 rect,
                                 4.0,
-                                Stroke::new(if selected { 2.0 } else { 1.0 }, stroke_col),
+                                Stroke::new(if selected { 2.0_f32 } else { 1.0_f32 }, stroke_col),
                                 StrokeKind::Inside,
                             );
                             for (i, col) in [tc.accent, tc.success, tc.error].iter().enumerate() {

@@ -270,7 +270,7 @@ impl DS4UApp {
                     let max_y = left.max.y.max(right.max.y);
                     ui.painter().line_segment(
                         [egui::pos2(sep_x, left.min.y), egui::pos2(sep_x, max_y)],
-                        egui::Stroke::new(1.0, crate::ui::widgets::sep_color(&c)),
+                        egui::Stroke::new(1.0_f32, crate::ui::widgets::sep_color(&c)),
                     );
                 });
 
