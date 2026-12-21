@@ -4,6 +4,8 @@ use std::collections::{HashMap, HashSet};
 use crate::common::TouchpadMode;
 use crate::{common::SensitivityCurve, inputs::*};
 
+use crate::motion::GyroAim;
+
 #[derive(Clone, Serialize, Deserialize, PartialEq, Debug)]
 pub struct TriggerDeadband {
     pub release: u8,
@@ -52,6 +54,19 @@ pub struct InputTransform {
     pub touchpad_enabled: bool,
     #[serde(default)]
     pub touchpad_mode: TouchpadMode,
+
+    #[serde(default)]
+    pub gyro_aim: GyroAim,
+    #[serde(default = "default_touchpad_sensitivity")]
+    pub touchpad_sensitivity: f32,
+    #[serde(default)]
+    pub touchpad_tap_to_click: bool,
+    #[serde(default)]
+    pub touchpad_natural_scrolling: bool,
+}
+
+fn default_touchpad_sensitivity() -> f32 {
+    1.0
 }
 
 impl Default for InputTransform {
@@ -74,6 +89,10 @@ impl Default for InputTransform {
             disabled_buttons: HashSet::new(),
             touchpad_enabled: true,
             touchpad_mode: TouchpadMode::Mouse,
+            gyro_aim: GyroAim::default(),
+            touchpad_sensitivity: default_touchpad_sensitivity(),
+            touchpad_tap_to_click: true,
+            touchpad_natural_scrolling: false,
         }
     }
 }
@@ -145,6 +164,14 @@ impl InputTransform {
             s.touch_count = 0;
         }
     }
+
+    pub fn effective_touchpad_mode(&self) -> TouchpadMode {
+        if self.touchpad_enabled {
+            self.touchpad_mode
+        } else {
+            TouchpadMode::Disabled
+        }
+    }
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -154,6 +181,8 @@ pub struct GyroProcessor {
     pub sensitivity: f32,
     #[serde(skip)]
     pub prev: [f32; 3],
+    #[serde(default)]
+    pub aim: GyroAim,
 }
 
 impl Default for GyroProcessor {
@@ -163,6 +192,7 @@ impl Default for GyroProcessor {
             smoothing: 0.0,
             sensitivity: 1.0,
             prev: [0.0; 3],
+            aim: GyroAim::default(),
         }
     }
 }
@@ -303,6 +333,10 @@ fn encode_button(btn: &Button, out: &mut u32, dirs: &mut [bool; 4]) {
         Button::PS => *out |= BTN_PS,
         Button::Touchpad => *out |= BTN_TOUCHPAD,
         Button::Mute => *out |= BTN_MUTE,
+        Button::LeftPaddle => *out |= BTN_LPADDLE,
+        Button::RightPaddle => *out |= BTN_RPADDLE,
+        Button::FnLeft => *out |= BTN_FN_L,
+        Button::FnRight => *out |= BTN_FN_R,
         Button::DPadUp => dirs[0] = true,
         Button::DPadRight => dirs[1] = true,
         Button::DPadDown => dirs[2] = true,
@@ -318,7 +352,7 @@ fn remap_buttons(
 ) -> (u32, u8) {
     let dirs = dpad_to_dirs(dpad);
 
-    let active: [(Button, bool); 19] = [
+    let active: [(Button, bool); 23] = [
         (Button::Square, buttons & BTN_SQUARE != 0),
         (Button::Cross, buttons & BTN_CROSS != 0),
         (Button::Circle, buttons & BTN_CIRCLE != 0),
@@ -334,6 +368,10 @@ fn remap_buttons(
         (Button::PS, buttons & BTN_PS != 0),
         (Button::Touchpad, buttons & BTN_TOUCHPAD != 0),
         (Button::Mute, buttons & BTN_MUTE != 0),
+        (Button::LeftPaddle, buttons & BTN_LPADDLE != 0),
+        (Button::RightPaddle, buttons & BTN_RPADDLE != 0),
+        (Button::FnLeft, buttons & BTN_FN_L != 0),
+        (Button::FnRight, buttons & BTN_FN_R != 0),
         (Button::DPadUp, dirs[0]),
         (Button::DPadRight, dirs[1]),
         (Button::DPadDown, dirs[2]),

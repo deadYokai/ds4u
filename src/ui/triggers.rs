@@ -2,7 +2,7 @@ use egui::{RichText, Ui, vec2};
 
 use crate::app::DS4UApp;
 use crate::common::TriggerMode;
-use crate::profiles::TriggerConfig;
+use crate::profiles::{TriggerConfig, TriggerPreset};
 use crate::ui::widgets::{ds_label, ds_row, ds_slider_int, ds_value_text};
 
 use super::widgets::{ds_pill_button, ds_section};
@@ -15,6 +15,7 @@ const ALL_MODES: &[TriggerMode] = &[
     TriggerMode::Galloping,
     TriggerMode::Vibration,
     TriggerMode::Machine,
+    TriggerMode::Custom,
 ];
 
 fn mode_label(m: &TriggerMode) -> &'static str {
@@ -26,7 +27,34 @@ fn mode_label(m: &TriggerMode) -> &'static str {
         TriggerMode::Galloping => "Galloping",
         TriggerMode::Vibration => "Vibration",
         TriggerMode::Machine => "Machine",
+        TriggerMode::Custom => "Custom",
     }
+}
+
+const RAW_MODES: &[(&str, u8)] = &[
+    ("Rigid", 0x01),
+    ("Rigid A", 0x21),
+    ("Rigid B", 0x05),
+    ("Rigid AB", 0x25),
+    ("Pulse", 0x02),
+    ("Pulse A", 0x22),
+    ("Pulse B", 0x06),
+    ("Pulse AB", 0x26),
+    ("Machine", 0x27),
+    ("Limited feedback", 0x11),
+    ("Limited weapon", 0x12),
+];
+
+fn custom_param_label(mode: u8, i: usize) -> String {
+    let hint = match (mode, i) {
+        (0x01, 0) | (0x02, 0) | (0x06, 2) => Some("Start"),
+        (0x01, 1) | (0x02, 2) => Some("Force"),
+        (0x02, 1) => Some("End"),
+        (0x06, 0) => Some("Frequency"),
+        (0x06, 1) => Some("Amplitude"),
+        _ => None,
+    };
+    hint.map_or_else(|| format!("Byte {}", i + 1), |h| h.to_string())
 }
 
 impl DS4UApp {
@@ -39,6 +67,18 @@ impl DS4UApp {
         let mut changed = false;
 
         ds_section(ui, c, label);
+
+        ds_row(ui, |ui| {
+            ds_label(ui, "Presets");
+            ui.horizontal_wrapped(|ui| {
+                for p in TriggerPreset::ALL {
+                    if ds_pill_button(ui, c, p.label(), false).clicked() {
+                        cfg.apply_preset(p);
+                        changed = true;
+                    }
+                }
+            });
+        });
 
         ds_row(ui, |ui| {
             ds_label(ui, "Mode");
@@ -153,8 +193,128 @@ impl DS4UApp {
                     }
                     ds_value_text(ui, &g.to_string());
                 });
+                let mut sn = cfg.snap.unwrap_or(cfg.strength) as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Snap force");
+                    if ds_slider_int(ui, c, &mut sn, 1..=8).changed() {
+                        cfg.snap = Some(sn as u8);
+                        changed = true;
+                    }
+                    ds_value_text(ui, &sn.to_string());
+                });
             }
-            TriggerMode::Galloping | TriggerMode::Vibration | TriggerMode::Machine => {
+            TriggerMode::Galloping => {
+                let lo = cfg.start as i32 + 1;
+                let mut s = cfg.start as i32;
+                let mut e = cfg.end as i32;
+                let mut f = cfg.frequency as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Start");
+                    if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
+                        cfg.start = s as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &s.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "End");
+                    if ds_slider_int(ui, c, &mut e, lo..=9).changed() {
+                        cfg.end = e as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &e.to_string());
+                });
+                let mut ff = cfg
+                    .first_foot
+                    .unwrap_or_else(|| cfg.strength.saturating_sub(1))
+                    .min(6) as i32;
+                let mut sf = cfg
+                    .second_foot
+                    .unwrap_or(ff as u8 + 1)
+                    .clamp(ff as u8 + 1, 7) as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "First foot");
+                    if ds_slider_int(ui, c, &mut ff, 0..=6).changed() {
+                        cfg.first_foot = Some(ff as u8);
+                        changed = true;
+                    }
+                    ds_value_text(ui, &ff.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Second foot");
+                    if ds_slider_int(ui, c, &mut sf, (ff + 1)..=7).changed() {
+                        cfg.second_foot = Some(sf as u8);
+                        changed = true;
+                    }
+                    ds_value_text(ui, &sf.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Frequency");
+                    if ds_slider_int(ui, c, &mut f, 1..=255).changed() {
+                        cfg.frequency = f as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &format!("{} Hz", f));
+                });
+            }
+            TriggerMode::Machine => {
+                let lo = cfg.start as i32 + 1;
+                let mut s = cfg.start as i32;
+                let mut e = cfg.end as i32;
+                let mut g = cfg.strength as i32;
+                let mut f = cfg.frequency as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Start");
+                    if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
+                        cfg.start = s as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &s.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "End");
+                    if ds_slider_int(ui, c, &mut e, lo..=9).changed() {
+                        cfg.end = e as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &e.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Amplitude");
+                    if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
+                        cfg.strength = g as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &g.to_string());
+                });
+                let mut gb = cfg.strength_b.unwrap_or(cfg.strength) as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Amplitude B");
+                    if ds_slider_int(ui, c, &mut gb, 1..=8).changed() {
+                        cfg.strength_b = Some(gb as u8);
+                        changed = true;
+                    }
+                    ds_value_text(ui, &gb.to_string());
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Frequency");
+                    if ds_slider_int(ui, c, &mut f, 1..=255).changed() {
+                        cfg.frequency = f as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &format!("{} Hz", f));
+                });
+                let mut pe = cfg.period as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Period");
+                    if ds_slider_int(ui, c, &mut pe, 0..=255).changed() {
+                        cfg.period = pe as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &format!("{:.1} s", pe as f32 / 10.0));
+                });
+            }
+            TriggerMode::Vibration => {
                 let lo = cfg.start as i32 + 1;
                 let mut s = cfg.start as i32;
                 let mut e = cfg.end as i32;
@@ -192,6 +352,40 @@ impl DS4UApp {
                     }
                     ds_value_text(ui, &format!("{} Hz", f));
                 });
+            }
+            TriggerMode::Custom => {
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Raw mode");
+                    ui.horizontal_wrapped(|ui| {
+                        for (label, byte) in RAW_MODES {
+                            let active = cfg.custom_mode == *byte;
+                            if ds_pill_button(ui, c, label, active).clicked() && !active {
+                                cfg.custom_mode = *byte;
+                                changed = true;
+                            }
+                        }
+                    });
+                });
+                let mut mode_byte = cfg.custom_mode.min(0xFB) as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Mode byte");
+                    if ds_slider_int(ui, c, &mut mode_byte, 0..=0xFB).changed() {
+                        cfg.custom_mode = mode_byte as u8;
+                        changed = true;
+                    }
+                    ds_value_text(ui, &format!("{:#04x}", mode_byte));
+                });
+                for i in 0..10 {
+                    let mut v = cfg.custom[i] as i32;
+                    ds_row(ui, |ui| {
+                        ds_label(ui, &custom_param_label(cfg.custom_mode, i));
+                        if ds_slider_int(ui, c, &mut v, 0..=255).changed() {
+                            cfg.custom[i] = v as u8;
+                            changed = true;
+                        }
+                        ds_value_text(ui, &format!("{:#04x}", v));
+                    });
+                }
             }
         }
 

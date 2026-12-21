@@ -1,6 +1,6 @@
 [package]
 name = "ds4u"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2024"
 description = "DualSense 4 You"
 authors = ["deadYokai"]
@@ -13,9 +13,9 @@ keywords = ["dualsense", "controller"]
 anyhow = "1.0.104"
 crc = "3.4.0"
 dirs = "7.0.0"
-eframe = { version = "0.37.0", features = ["wgpu"] }
-egui = "0.37.0"
-egui_extras = { version = "0.37.0", features = ["svg", "svg_text", "file"] }
+eframe = { version = "0.38.0", features = ["wgpu"] }
+egui = "0.38.0"
+egui_extras = { version = "0.38.0", features = ["svg", "svg_text", "file"] }
 rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
@@ -24,8 +24,11 @@ hidapi = { version = "2.6.7", default-features = false, features = [
   "linux-native-basic-udev",
 ] }
 alsa = "0.12.1"
-rustix = { version = "1.1.6", features = ["event"] }
+rustix = { version = "1.1.6", features = ["event", "fs"] }
 evdev = "0.13.2"
+notify-rust = "4.19.0"
+bluer = { version = "0.17.4", features = ["bluetoothd"] }
+tokio = { version = "1.54.2", features = ["rt", "macros"] }
 
 [features]
 default = []

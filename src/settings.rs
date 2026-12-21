@@ -2,12 +2,39 @@ use std::{collections::HashMap, fs, path::PathBuf};
 
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, PartialEq, Debug, Serialize, Deserialize)]
+pub struct GameRule {
+    pub process: String,
+    pub profile: String,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Debug)]
+pub enum VirtualBackend {
+    #[default]
+    Uinput,
+    Uhid,
+}
+
+fn default_low_battery() -> u8 {
+    15
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct Settings {
     pub theme_id: String,
     pub profile: String,
     #[serde(default)]
     pub device_profiles: HashMap<String, String>,
+    #[serde(default)]
+    pub game_rules: Vec<GameRule>,
+    #[serde(default)]
+    pub shortcuts: bool,
+    #[serde(default = "default_low_battery")]
+    pub low_battery_percent: u8,
+    #[serde(default)]
+    pub idle_poweroff_minutes: u32,
+    #[serde(default)]
+    pub virtual_backend: VirtualBackend,
 }
 
 impl Default for Settings {
@@ -16,6 +43,11 @@ impl Default for Settings {
             theme_id: "default".into(),
             profile: String::new(),
             device_profiles: HashMap::new(),
+            game_rules: Vec::new(),
+            shortcuts: false,
+            low_battery_percent: default_low_battery(),
+            idle_poweroff_minutes: 0,
+            virtual_backend: VirtualBackend::Uinput,
         }
     }
 }

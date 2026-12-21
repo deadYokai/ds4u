@@ -15,14 +15,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::{common::*, inputs::*};
 
+pub const COMMON_LEN: usize = 47;
+
 const OUTPUT_CRC32_SEED: u8 = 0xa2;
 
-const DS_INPUT_REPORT_USB: u8 = 0x01;
-const DS_INPUT_REPORT_USB_SIZE: usize = 64;
+pub const DS_INPUT_REPORT_USB: u8 = 0x01;
+pub const DS_INPUT_REPORT_USB_SIZE: usize = 64;
 const DS_INPUT_REPORT_BT: u8 = 0x31;
 const DS_INPUT_REPORT_BT_SIZE: usize = 78;
 
-const DS_OUTPUT_REPORT_USB: u8 = 0x02;
+pub const DS_OUTPUT_REPORT_USB: u8 = 0x02;
 const DS_OUTPUT_REPORT_BT: u8 = 0x31;
 const DS_OUTPUT_REPORT_BT_SIZE: usize = 78;
 const DS_OUTPUT_TAG: u8 = 0x10;
@@ -83,7 +85,7 @@ pub const HAPTICS_SAMPLE_RATE: u32 = 3000;
 pub const HAPTICS_PACKET_FRAMES: usize = 32;
 pub const HAPTICS_PACKET_SAMPLES: usize = HAPTICS_PACKET_FRAMES * 2;
 
-const DS_FEATURE_REPORT_FIRMWARE_INFO: u8 = 0x20;
+pub const DS_FEATURE_REPORT_FIRMWARE_INFO: u8 = 0x20;
 
 const CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 
@@ -324,6 +326,21 @@ impl DualSense {
                 b |= BTN_MUTE;
             }
 
+            if self.product_id == DSE_PID {
+                if b2 & 0x10 != 0 {
+                    b |= BTN_FN_L;
+                }
+                if b2 & 0x20 != 0 {
+                    b |= BTN_FN_R;
+                }
+                if b2 & 0x40 != 0 {
+                    b |= BTN_LPADDLE;
+                }
+                if b2 & 0x80 != 0 {
+                    b |= BTN_RPADDLE;
+                }
+            }
+
             b
         };
 
@@ -417,6 +434,25 @@ impl DualSense {
             .to_string();
 
         Ok((update_version, build_date, build_time))
+    }
+
+    pub fn get_feature(&self, id: u8, len: usize) -> Result<Vec<u8>> {
+        let mut buf = vec![0u8; len];
+        buf[0] = id;
+        let size = self
+            .device
+            .get_feature_report(&mut buf)
+            .with_context(|| format!("Failed to read feature report 0x{id:02X}"))?;
+        buf.truncate(size);
+        Ok(buf)
+    }
+
+    pub fn send_common_output(&mut self, common: &[u8]) -> Result<()> {
+        let mut buf = self.init_output_report();
+        let offset = if self.is_bt { 3 } else { 1 };
+        let n = common.len().min(COMMON_LEN);
+        buf[offset..offset + n].copy_from_slice(&common[..n]);
+        self.send_output_report(&mut buf)
     }
 
     pub fn is_bluetooth(&self) -> bool {

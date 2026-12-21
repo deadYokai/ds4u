@@ -6,27 +6,30 @@ use crate::app::DS4UApp;
 use self::ipc::IpcClient;
 
 mod app;
+mod automation;
 mod backend;
 mod common;
 mod daemon;
 mod dualsense;
 mod firmware;
 mod firmware_controller;
+mod haptics_stream;
+mod input_grab;
 mod input_poller;
 mod inputs;
-mod haptics_stream;
-mod usb_haptics;
 mod ipc;
+mod motion;
 mod profiles;
 mod settings;
 mod state;
 mod style;
 mod theme;
 mod transform;
+mod uhid;
 mod ui;
+mod usb_haptics;
 mod util;
 mod virtual_gamepad;
-mod input_grab;
 
 fn main() -> Result<(), eframe::Error> {
     let args: Vec<String> = env::args().collect();

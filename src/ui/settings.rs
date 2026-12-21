@@ -1,11 +1,15 @@
 use egui::{Color32, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
 
 use crate::app::DS4UApp;
+use crate::settings::{GameRule, VirtualBackend};
 use crate::ui::widgets::{ROW_PAD_X, ds_label, ds_pill_button, ds_row, ds_section};
+
+use super::widgets::{ds_slider_int, ds_toggle, ds_value_text};
 
 impl DS4UApp {
     pub(crate) fn render_settings_section(&mut self, ui: &mut Ui) {
         let c = self.theme.colors.clone();
+        let mut settings_changed = false;
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
@@ -131,6 +135,164 @@ impl DS4UApp {
                         }
                     }
                 });
+
+                ds_section(ui, &c, "Virtual controller");
+                ui.horizontal(|ui| {
+                    ui.add_space(ROW_PAD_X);
+                    ui.label(
+                        RichText::new(
+                            "Applies when the controller reconnects. UHID needs access to /dev/uhid.",
+                        )
+                        .size(13.0)
+                        .italics()
+                        .color(c.text_dim()),
+                    );
+                });
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Backend");
+                    ui.horizontal_wrapped(|ui| {
+                        for (b, label) in [
+                            (VirtualBackend::Uinput, "Compatible (uinput)"),
+                            (VirtualBackend::Uhid, "Full DualSense (UHID, experimental)"),
+                        ] {
+                            let active = self.settings.virtual_backend == b;
+                            if ds_pill_button(ui, &c, label, active).clicked() && !active {
+                                self.settings.virtual_backend = b;
+                                settings_changed = true;
+                            }
+                        }
+                    });
+                });
+
+                ds_section(ui, &c, "Automation");
+                ui.horizontal(|ui| {
+                    ui.add_space(ROW_PAD_X);
+                    ui.label(
+                        RichText::new("Runs in the ds4u daemon.")
+                            .size(13.0)
+                            .italics()
+                            .color(c.text_dim()),
+                    );
+                });
+
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Shortcuts");
+                    if ds_toggle(ui, &c, &mut self.settings.shortcuts).changed() {
+                        settings_changed = true;
+                    }
+                    ui.add_space(12.0);
+                    ui.label(
+                        RichText::new("PS + D-pad left/right: profile. Hold PS + Options: power off.")
+                            .size(13.0)
+                            .color(c.text_dim()),
+                    );
+                });
+
+                let mut low = self.settings.low_battery_percent as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Low battery");
+                    if ds_slider_int(ui, &c, &mut low, 0..=50).changed() {
+                        self.settings.low_battery_percent = low as u8;
+                        settings_changed = true;
+                    }
+                    ds_value_text(
+                        ui,
+                        &if low == 0 {
+                            "Off".to_string()
+                        } else {
+                            format!("{low}%")
+                        },
+                    );
+                });
+
+                let mut idle = self.settings.idle_poweroff_minutes as i32;
+                ds_row(ui, |ui| {
+                    ds_label(ui, "Idle power-off");
+                    if ds_slider_int(ui, &c, &mut idle, 0..=60).changed() {
+                        self.settings.idle_poweroff_minutes = idle as u32;
+                        settings_changed = true;
+                    }
+                    ds_value_text(
+                        ui,
+                        &if idle == 0 {
+                            "Off".to_string()
+                        } else {
+                            format!("{idle} min")
+                        },
+                    );
+                });
+
+                ds_section(ui, &c, "Game profiles");
+                ui.horizontal(|ui| {
+                    ui.add_space(ROW_PAD_X);
+                    ui.label(
+                        RichText::new(
+                            "The first rule whose process is running wins. A * at either end is a wildcard.",
+                        )
+                        .size(13.0)
+                        .italics()
+                        .color(c.text_dim()),
+                    );
+                });
+
+                let profile_names: Vec<String> = self
+                    .profile_manager
+                    .list_profiles()
+                    .into_iter()
+                    .map(|p| p.name)
+                    .collect();
+                let mut remove: Option<usize> = None;
+                for (i, rule) in self.settings.game_rules.iter_mut().enumerate() {
+                    ds_row(ui, |ui| {
+                        if ui
+                            .add(
+                                egui::TextEdit::singleline(&mut rule.process)
+                                    .hint_text("eldenring.exe")
+                                    .desired_width(220.0),
+                            )
+                            .changed()
+                        {
+                            settings_changed = true;
+                        }
+                        let shown = if rule.profile.is_empty() {
+                            "Profile".to_string()
+                        } else {
+                            rule.profile.clone()
+                        };
+                        egui::ComboBox::from_id_salt(("game_rule", i))
+                            .selected_text(shown)
+                            .show_ui(ui, |ui| {
+                                for n in &profile_names {
+                                    if ui
+                                        .selectable_value(&mut rule.profile, n.clone(), n.as_str())
+                                        .changed()
+                                    {
+                                        settings_changed = true;
+                                    }
+                                }
+                            });
+                        if ds_pill_button(ui, &c, "Remove", false).clicked() {
+                            remove = Some(i);
+                        }
+                    });
+                }
+                if let Some(i) = remove {
+                    self.settings.game_rules.remove(i);
+                    settings_changed = true;
+                }
+                ds_row(ui, |ui| {
+                    if ds_pill_button(ui, &c, "Add rule", false).clicked() {
+                        self.settings.game_rules.push(GameRule {
+                            process: String::new(),
+                            profile: String::new(),
+                        });
+                        settings_changed = true;
+                    }
+                });
             });
+
+        if settings_changed {
+            self.settings_manager.save(&self.settings);
+        }
     }
 }

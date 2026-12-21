@@ -21,6 +21,20 @@ pub struct TriggerConfig {
     pub strength: u8,
     pub frequency: u8,
     pub deadband: TriggerDeadband,
+    #[serde(default)]
+    pub snap: Option<u8>,
+    #[serde(default)]
+    pub strength_b: Option<u8>,
+    #[serde(default = "default_period")]
+    pub period: u8,
+    #[serde(default)]
+    pub first_foot: Option<u8>,
+    #[serde(default)]
+    pub second_foot: Option<u8>,
+    #[serde(default)]
+    pub custom_mode: u8,
+    #[serde(default)]
+    pub custom: [u8; 10],
 }
 
 impl Default for TriggerConfig {
@@ -32,6 +46,13 @@ impl Default for TriggerConfig {
             strength: 5,
             frequency: 30,
             deadband: TriggerDeadband::default(),
+            snap: None,
+            strength_b: None,
+            period: default_period(),
+            first_foot: None,
+            second_foot: None,
+            custom_mode: 0x01,
+            custom: [0; 10],
         }
     }
 }
@@ -75,7 +96,7 @@ impl TriggerConfig {
                 let start = self.start.min(8);
                 let end = self.end.clamp(start + 1, 8);
                 let strength = self.strength.clamp(1, 8);
-                let snap = self.strength.clamp(1, 8);
+                let snap = self.snap.unwrap_or(self.strength).clamp(1, 8);
                 let mut p = [0u8; 10];
                 let positions: u16 = (1u16 << start) | (1u16 << end);
                 let force: u32 = ((strength - 1) as u32 & 0x07) | (((snap - 1) as u32 & 0x07) << 3);
@@ -88,13 +109,20 @@ impl TriggerConfig {
             TriggerMode::Galloping => {
                 let start = self.start.min(8);
                 let end = self.end.clamp(start + 1, 9);
-                let first_foot = self.strength.saturating_sub(1).min(7);
-                let second_foot = first_foot.saturating_add(1).min(7);
+                let first_foot = self
+                    .first_foot
+                    .unwrap_or_else(|| self.strength.saturating_sub(1))
+                    .min(6);
+                let second_foot = self
+                    .second_foot
+                    .unwrap_or(first_foot + 1)
+                    .clamp(first_foot + 1, 7);
                 let freq = self.frequency.max(1);
+                let (lo, hi) = zone_mask(start, end);
                 let mut p = [0u8; 10];
-                p[0] = start;
-                p[1] = end;
-                p[2] = (second_foot << 4) | first_foot;
+                p[0] = lo;
+                p[1] = hi;
+                p[2] = (second_foot & 0x07) | ((first_foot & 0x07) << 3);
                 p[3] = freq;
                 (DS_TRIGGER_EFFECT_GALLOPING, p)
             }
@@ -116,29 +144,116 @@ impl TriggerConfig {
                 p[3] = ((amp_zones >> 8) & 0xff) as u8;
                 p[4] = ((amp_zones >> 16) & 0xff) as u8;
                 p[5] = ((amp_zones >> 24) & 0xff) as u8;
-                p[6] = freq;
+                p[8] = freq;
                 (DS_TRIGGER_EFFECT_VIBRATION, p)
             }
             TriggerMode::Machine => {
                 let start = self.start.min(8);
                 let end = self.end.clamp(start + 1, 9);
-                let amp_a = self.strength.clamp(1, 8);
-                let amp_b = self.strength.clamp(1, 8);
+                let amp_a = self.strength.clamp(1, 8) - 1;
+                let amp_b = self.strength_b.unwrap_or(self.strength).clamp(1, 8) - 1;
                 let freq = self.frequency.max(1);
+                let (lo, hi) = zone_mask(start, end);
                 let mut p = [0u8; 10];
-                p[0] = start;
-                p[1] = end;
-                p[2] = ((amp_b - 1) << 4) | (amp_a - 1);
+                p[0] = lo;
+                p[1] = hi;
+                p[2] = (amp_a & 0x07) | ((amp_b & 0x07) << 3);
                 p[3] = freq;
-                p[4] = 0;
+                p[4] = self.period;
                 (DS_TRIGGER_EFFECT_MACHINE, p)
+            }
+            TriggerMode::Custom => {
+                if (0xFC..=0xFE).contains(&self.custom_mode) {
+                    (DS_TRIGGER_EFFECT_OFF, [0; 10])
+                } else {
+                    (self.custom_mode, self.custom)
+                }
+            }
+        }
+    }
+
+    fn set_resistance(&mut self, strength: u8) {
+        self.mode = TriggerMode::Feedback;
+        self.start = 0;
+        self.end = 9;
+        self.strength = strength;
+    }
+
+    pub fn apply_preset(&mut self, preset: TriggerPreset) {
+        match preset {
+            TriggerPreset::VerySoft => self.set_resistance(1),
+            TriggerPreset::Soft => self.set_resistance(3),
+            TriggerPreset::Medium => self.set_resistance(5),
+            TriggerPreset::Hard => self.set_resistance(6),
+            TriggerPreset::VeryHard => self.set_resistance(7),
+            TriggerPreset::Hardest => self.set_resistance(8),
+            TriggerPreset::GameCube => {
+                self.mode = TriggerMode::Weapon;
+                self.start = 6;
+                self.end = 8;
+                self.strength = 8;
+            }
+            TriggerPreset::Choppy => {
+                self.mode = TriggerMode::Galloping;
+                self.start = 0;
+                self.end = 9;
+                self.first_foot = Some(2);
+                self.second_foot = Some(4);
+                self.frequency = 12;
             }
         }
     }
 }
 
+fn default_period() -> u8 {
+    5
+}
+
 fn default_touchpad_sensitivity() -> f32 {
     1.0
+}
+
+fn zone_mask(a: u8, b: u8) -> (u8, u8) {
+    let m = (1u16 << a) | (1u16 << b);
+    ((m & 0xff) as u8, (m >> 8) as u8)
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum TriggerPreset {
+    VerySoft,
+    Soft,
+    Medium,
+    Hard,
+    VeryHard,
+    Hardest,
+    GameCube,
+    Choppy,
+}
+
+impl TriggerPreset {
+    pub const ALL: [TriggerPreset; 8] = [
+        TriggerPreset::VerySoft,
+        TriggerPreset::Soft,
+        TriggerPreset::Medium,
+        TriggerPreset::Hard,
+        TriggerPreset::VeryHard,
+        TriggerPreset::Hardest,
+        TriggerPreset::GameCube,
+        TriggerPreset::Choppy,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            TriggerPreset::VerySoft => "Very soft",
+            TriggerPreset::Soft => "Soft",
+            TriggerPreset::Medium => "Medium",
+            TriggerPreset::Hard => "Hard",
+            TriggerPreset::VeryHard => "Very hard",
+            TriggerPreset::Hardest => "Hardest",
+            TriggerPreset::GameCube => "GameCube",
+            TriggerPreset::Choppy => "Choppy",
+        }
+    }
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -225,6 +340,10 @@ impl Profile {
             disabled_buttons: self.disabled_buttons.clone(),
             touchpad_enabled: self.touchpad_enabled,
             touchpad_mode: self.touchpad_mode,
+            gyro_aim: self.gyro.aim.clone(),
+            touchpad_sensitivity: self.touchpad_sensitivity,
+            touchpad_tap_to_click: self.touchpad_tap_to_click,
+            touchpad_natural_scrolling: self.touchpad_natural_scrolling,
         }
     }
 

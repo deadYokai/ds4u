@@ -21,6 +21,10 @@ fn button_label(b: &Button) -> &'static str {
         Button::PS => "PS",
         Button::Touchpad => "Touchpad click",
         Button::Mute => "Mute",
+        Button::LeftPaddle => "Left paddle (Edge)",
+        Button::RightPaddle => "Right paddle (Edge)",
+        Button::FnLeft => "Left Fn (Edge)",
+        Button::FnRight => "Right Fn (Edge)",
         Button::DPadUp => "D-Pad Up",
         Button::DPadRight => "D-Pad Right",
         Button::DPadDown => "D-Pad Down",
@@ -44,10 +48,21 @@ const ALL_BUTTONS: &[Button] = &[
     Button::PS,
     Button::Touchpad,
     Button::Mute,
+    Button::LeftPaddle,
+    Button::RightPaddle,
+    Button::FnLeft,
+    Button::FnRight,
     Button::DPadUp,
     Button::DPadRight,
     Button::DPadDown,
     Button::DPadLeft,
+];
+
+const EDGE: &[Button] = &[
+    Button::LeftPaddle,
+    Button::RightPaddle,
+    Button::FnLeft,
+    Button::FnRight,
 ];
 
 const FACE: &[Button] = &[
@@ -78,6 +93,7 @@ const GROUPS: &[(&str, &[Button])] = &[
     ("Stick Clicks", STICK_CLICKS),
     ("D-Pad", DPAD),
     ("System", SYSTEM),
+    ("Edge back paddles & Fn", EDGE),
 ];
 
 impl DS4UApp {

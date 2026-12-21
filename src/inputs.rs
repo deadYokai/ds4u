@@ -26,6 +26,10 @@ pub const BTN_R3: u32 = 1 << 11;
 pub const BTN_PS: u32 = 1 << 12;
 pub const BTN_TOUCHPAD: u32 = 1 << 13;
 pub const BTN_MUTE: u32 = 1 << 14;
+pub const BTN_LPADDLE: u32 = 1 << 15;
+pub const BTN_RPADDLE: u32 = 1 << 16;
+pub const BTN_FN_L: u32 = 1 << 17;
+pub const BTN_FN_R: u32 = 1 << 18;
 
 #[derive(Serialize, Deserialize, Default, Clone, Copy)]
 pub struct TouchPoint {
@@ -73,6 +77,10 @@ pub enum Button {
     PS,
     Touchpad,
     Mute,
+    LeftPaddle,
+    RightPaddle,
+    FnLeft,
+    FnRight,
 }
 
 impl Button {
@@ -93,6 +101,10 @@ impl Button {
             Button::Options => Some(BTN_OPTIONS),
             Button::Touchpad => Some(BTN_TOUCHPAD),
             Button::Mute => Some(BTN_MUTE),
+            Button::LeftPaddle => Some(BTN_LPADDLE),
+            Button::RightPaddle => Some(BTN_RPADDLE),
+            Button::FnLeft => Some(BTN_FN_L),
+            Button::FnRight => Some(BTN_FN_R),
             Button::DPadUp | Button::DPadDown | Button::DPadLeft | Button::DPadRight => None,
         }
     }

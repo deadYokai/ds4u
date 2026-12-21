@@ -75,7 +75,7 @@ impl DS4UApp {
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
                     ui.label(
-                        RichText::new("Currently no effect")
+                        RichText::new("Needs the daemon to be enabled")
                             .size(13.0)
                             .italics()
                             .color(c.text_dim()),

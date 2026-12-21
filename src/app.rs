@@ -1132,6 +1132,10 @@ impl DS4UApp {
         t.right_invert_y = self.sticks.right_invert_y;
         t.stick_swap = self.sticks.swap;
         t.touchpad_mode = self.touchpad.mode;
+        t.touchpad_enabled = !matches!(self.touchpad.mode, TouchpadMode::Disabled);
+        t.touchpad_sensitivity = self.touchpad.sensitivity;
+        t.touchpad_tap_to_click = self.touchpad.tap_to_click;
+        t.touchpad_natural_scrolling = self.touchpad.natural_scrolling;
         t.trigger_left = self.triggers.left.deadband.clone();
         t.trigger_right = self.triggers.right.deadband.clone();
         t.button_remap = self.button_remap.clone();

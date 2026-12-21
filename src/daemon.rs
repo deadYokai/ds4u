@@ -12,22 +12,12 @@ use std::{
 use hidapi::HidApi;
 
 use crate::{
-    common::{HapticPattern, LightbarEffect},
-    dualsense::{
+    automation::{self, PowerEvent, PowerMonitor, SettingsCache, ShortcutAction, ShortcutTracker}, common::{HapticPattern, LightbarEffect, TouchpadMode}, dualsense::{
         self, DeviceDesc, DeviceInfo, DualSense, HAPTICS_PACKET_FRAMES, HAPTICS_SAMPLE_RATE,
-    },
-    haptics_stream::generate_packet,
-    input_grab::InputGrab,
-    inputs::ControllerState,
-    ipc::{
+    }, haptics_stream::generate_packet, input_grab::InputGrab, inputs::ControllerState, ipc::{
         DaemonCommand, DaemonResponse, DaemonStream, IpcClient, addr_display, bind_daemon,
         cleanup_endpoint, daemon_endpoint,
-    },
-    profiles::ProfileManager,
-    settings::SettingsManager,
-    transform::{GyroProcessor, InputTransform},
-    util::{mlock, rlock, wait_cv, wlock},
-    virtual_gamepad::VirtualGamepad,
+    }, motion::Motion, profiles::ProfileManager, settings::{SettingsManager, VirtualBackend}, transform::{GyroProcessor, InputTransform}, util::{mlock, rlock, wait_cv, wlock}, virtual_gamepad::{PadOutput, RealFeatures, VirtualDualSense, VirtualGamepad, VirtualPad},
 };
 
 const TAG: &str = "[ds4u daemon]";
@@ -176,6 +166,21 @@ fn pad_name(index: usize) -> String {
     }
 }
 
+fn create_pad(backend: VirtualBackend, slot: &Slot, ids: (u16, u16)) -> anyhow::Result<VirtualPad> {
+    if backend == VirtualBackend::Uhid {
+        let real = mlock(&slot.device)
+            .as_ref()
+            .map(RealFeatures::read)
+            .unwrap_or_default();
+        match VirtualDualSense::new(slot.index, &real) {
+            Ok(pad) => return Ok(VirtualPad::Uhid(Box::new(pad))),
+            Err(e) => eprintln!("{TAG} {}: UHID unavailable ({e:#}); using uinput", slot.id),
+        }
+    }
+    let pad = VirtualGamepad::new(ids.0, ids.1, &pad_name(slot.index))?;
+    Ok(VirtualPad::Uinput(pad))
+}
+
 fn apply_profile_to_state(slot: &Slot, name: &str) -> String {
     let pm = ProfileManager::new();
     let profile = if pm.profile_exists(name) {
@@ -228,6 +233,115 @@ fn push_triggers_to_device(slot: &Slot) {
     }
 }
 
+fn push_profile_to_device(slot: &Slot) {
+    let (color, leds, mic) = {
+        let i = rlock(&slot.inner);
+        (i.lightbar_color, i.player_leds, i.mic_enabled)
+    };
+    let (r, g, b, br) = color;
+    if let Some(ds) = mlock(&slot.device).as_mut() {
+        let _ = ds.set_lightbar(r, g, b, br);
+        let _ = ds.set_player_leds(leds);
+        let _ = ds.set_mic(mic);
+    }
+    push_triggers_to_device(slot);
+}
+
+fn activate_profile(slot: &Slot, name: &str) -> String {
+    let loaded = apply_profile_to_state(slot, name);
+    wlock(&slot.inner).active_profile_name = loaded.clone();
+    push_profile_to_device(slot);
+    loaded
+}
+
+fn cycle_profile(slot: &Slot, step: i32) {
+    let names: Vec<String> = ProfileManager::new()
+        .list_profiles()
+        .into_iter()
+        .map(|p| p.name)
+        .collect();
+    let current = rlock(&slot.inner).active_profile_name.clone();
+    let Some(next) = automation::next_profile(&names, &current, step) else {
+        return;
+    };
+    let loaded = activate_profile(slot, &next);
+    let sm = SettingsManager::new();
+    let mut settings = sm.load();
+    settings.set_profile_for(&slot.id, &loaded);
+    sm.save(&settings);
+    println!("{TAG} {}: shortcut switched to profile '{loaded}'", slot.id);
+}
+
+fn power_off(slot: &Slot) {
+    if !slot.is_bt.load(Ordering::Relaxed) {
+        return;
+    }
+    let mac = slot.serial.clone();
+    let id = slot.id.clone();
+    println!("{TAG} {id}: powering off ({mac})");
+    thread::spawn(move || {
+        if !automation::bluetooth_disconnect(&mac) {
+            eprintln!("{TAG} {id}: could not disconnect {mac} (is bluetoothctl installed?)");
+        }
+    });
+}
+
+fn automation_loop(state: Arc<DaemonState>) {
+    let mut settings = SettingsCache::new();
+    let mut overrides: HashMap<String, (String, String)> = HashMap::new();
+
+    loop {
+        sleep(Duration::from_secs(2));
+        let rules = settings.get().game_rules.clone();
+        if rules.is_empty() && overrides.is_empty() {
+            continue;
+        }
+
+        let wanted = if rules.is_empty() {
+            None
+        } else {
+            let names = automation::process_names();
+            automation::find_rule(&rules, &names).map(|r| r.profile.clone())
+        };
+        let wanted = wanted.filter(|p| ProfileManager::new().profile_exists(p));
+
+        let slots = snapshot_slots(&state);
+        overrides.retain(|id, _| slots.iter().any(|s| &s.id == id));
+
+        for slot in &slots {
+            let current = rlock(&slot.inner).active_profile_name.clone();
+            match (overrides.get(&slot.id).cloned(), &wanted) {
+                (None, Some(target)) => {
+                    if *target != current {
+                        let applied = activate_profile(slot, target);
+                        println!(
+                            "{TAG} {}: game rule switched to profile '{applied}'",
+                            slot.id
+                        );
+                        overrides.insert(slot.id.clone(), (current, applied));
+                    }
+                }
+                (Some((restore, applied)), Some(target)) => {
+                    if current != applied {
+                        overrides.remove(&slot.id);
+                    } else if *target != applied {
+                        let now_applied = activate_profile(slot, target);
+                        overrides.insert(slot.id.clone(), (restore, now_applied));
+                    }
+                }
+                (Some((restore, applied)), None) => {
+                    if current == applied {
+                        let back = activate_profile(slot, &restore);
+                        println!("{TAG} {}: game closed, back to profile '{back}'", slot.id);
+                    }
+                    overrides.remove(&slot.id);
+                }
+                (None, None) => {}
+            }
+        }
+    }
+}
+
 pub fn run_daemon() {
     let addr = daemon_endpoint();
 
@@ -255,6 +369,10 @@ pub fn run_daemon() {
     {
         let s = Arc::clone(&state);
         thread::spawn(move || raw_haptic_loop(s));
+    }
+    {
+        let s = Arc::clone(&state);
+        thread::spawn(move || automation_loop(s));
     }
 
     for stream in listener.incoming() {
@@ -409,10 +527,15 @@ enum Poll {
 }
 
 fn slot_worker(state: Arc<DaemonState>, slot: Arc<Slot>) {
-    let mut pad: Option<VirtualGamepad> = None;
+    let mut pad: Option<VirtualPad> = None;
     let mut pad_ids: Option<(u16, u16)> = None;
     let mut pad_disabled = false;
     let mut grabbed = false;
+    let mut motion = Motion::default();
+    let mut tp_grab: Option<bool> = None;
+    let mut settings = SettingsCache::new();
+    let mut shortcuts = ShortcutTracker::default();
+    let mut power = PowerMonitor::default();
 
     while !slot.stop.load(Ordering::Relaxed) {
         sleep(Duration::from_millis(1));
@@ -456,11 +579,15 @@ fn slot_worker(state: Arc<DaemonState>, slot: Arc<Slot>) {
 
         if !pad_disabled && pad_ids != Some(ids) {
             pad = None;
-            match VirtualGamepad::new(ids.0, ids.1, &pad_name(slot.index)) {
+            match create_pad(settings.get().virtual_backend, &slot, ids) {
                 Ok(p) => {
                     println!(
-                        "{} {}: virtual gamepad {:04x}:{:04x}",
-                        TAG, slot.id, ids.0, ids.1
+                        "{} {}: virtual gamepad {:04x}:{:04x} ({})",
+                        TAG,
+                        slot.id,
+                        ids.0,
+                        ids.1,
+                        if p.is_uhid() { "uhid" } else { "uinput" }
                     );
                     pad = Some(p);
                     pad_ids = Some(ids);
@@ -478,8 +605,21 @@ fn slot_worker(state: Arc<DaemonState>, slot: Arc<Slot>) {
         {
             sleep(Duration::from_millis(200));
             *mlock(&slot.grab) = None;
-            *mlock(&slot.grab) = Some(InputGrab::acquire_for(&path));
+            let uhid = pad.as_ref().is_some_and(VirtualPad::is_uhid);
+            *mlock(&slot.grab) = Some(InputGrab::acquire_for(&path, uhid));
             grabbed = true;
+            tp_grab = None;
+        }
+
+        if let Some(pad) = pad.as_mut() {
+            for out in pad.service() {
+                if let Some(ds) = mlock(&slot.device).as_mut() {
+                    let _ = match out {
+                        PadOutput::Rumble(strong, weak) => ds.set_rumble(strong, weak),
+                        PadOutput::Common(block) => ds.send_common_output(&block),
+                    };
+                }
+            }
         }
 
         let Some(mut p) = polled else { continue };
@@ -492,10 +632,47 @@ fn slot_worker(state: Arc<DaemonState>, slot: Arc<Slot>) {
             at: Instant::now(),
         });
 
+        {
+            let s = settings.get();
+            if s.shortcuts
+                && let Some(action) = shortcuts.update(&p.state, Instant::now())
+            {
+                match action {
+                    ShortcutAction::NextProfile => cycle_profile(&slot, 1),
+                    ShortcutAction::PrevProfile => cycle_profile(&slot, -1),
+                    ShortcutAction::PowerOff => power_off(&slot),
+                }
+            }
+            let battery = DualSense::battery_from_status(p.status_byte);
+            let bt = slot.is_bt.load(Ordering::Relaxed);
+            match power.update(Instant::now(), &p.state, &battery, s, bt) {
+                Some(PowerEvent::LowBattery(pct)) => automation::notify(
+                    format!("DualSense #{} battery low", slot.index + 1),
+                    format!("{pct}% remaining"),
+                ),
+                Some(PowerEvent::IdleTimeout) => power_off(&slot),
+                None => {}
+            }
+        }
+
         if let Some(pad) = pad.as_mut() {
             let mut st = p.state;
-            rlock(&slot.inner).active_transform.apply(&mut st);
-            let _ = pad.update(&st);
+            let (grab_touchpad, passthrough) = {
+                let inner = rlock(&slot.inner);
+                inner.active_transform.apply(&mut st);
+                motion.update(&p.state, &mut st, &inner.active_transform);
+                (
+                    motion.wants_touchpad_grab(&inner.active_transform) || pad.is_uhid(),
+                    inner.active_transform.effective_touchpad_mode() == TouchpadMode::PassThrough,
+                )
+            };
+            if tp_grab != Some(grab_touchpad) {
+                if let Some(g) = mlock(&slot.grab).as_mut() {
+                    g.set_touchpad_grab(grab_touchpad);
+                }
+                tp_grab = Some(grab_touchpad);
+            }
+            let _ = pad.update(&st, p.status_byte, passthrough);
         }
     }
 
@@ -648,17 +825,7 @@ fn handle_client(stream: DaemonStream, state: Arc<DaemonState>) {
                         settings.set_profile_for(&slot.id, &loaded);
                         sm.save(&settings);
 
-                        let (color, leds, mic) = {
-                            let i = rlock(&slot.inner);
-                            (i.lightbar_color, i.player_leds, i.mic_enabled)
-                        };
-                        let (r, g, b, br) = color;
-                        if let Some(ds) = mlock(&slot.device).as_mut() {
-                            let _ = ds.set_lightbar(r, g, b, br);
-                            let _ = ds.set_player_leds(leds);
-                            let _ = ds.set_mic(mic);
-                        }
-                        push_triggers_to_device(&slot);
+                        push_profile_to_device(&slot);
                         println!("{} {}: switched to profile '{}'", TAG, slot.id, loaded);
                     }
                     None => {

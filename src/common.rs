@@ -38,6 +38,7 @@ pub enum TriggerMode {
     Galloping,
     Vibration,
     Machine,
+    Custom
 }
 
 #[derive(Deserialize, Serialize, Clone, PartialEq, Debug)]

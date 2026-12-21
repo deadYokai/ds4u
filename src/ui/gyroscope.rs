@@ -1,9 +1,10 @@
 use egui::{Color32, RichText, Sense, Stroke, Ui, pos2, vec2};
 
 use crate::app::DS4UApp;
+use crate::motion::{GyroActivation, GyroAimTarget};
 use crate::theme::ThemeColors;
 use crate::ui::widgets::{
-    ROW_PAD_X, ds_label, ds_row, ds_section, ds_slider, ds_toggle, ds_value_pct,
+    ROW_PAD_X, ds_label, ds_pill_button, ds_row, ds_section, ds_slider, ds_toggle, ds_value_pct,
 };
 
 impl DS4UApp {
@@ -91,6 +92,7 @@ impl DS4UApp {
     pub(crate) fn render_gyroscope_section(&mut self, ui: &mut Ui) {
         let c = self.theme.colors.clone();
         let mut changed = false;
+        let mut aim_changed = false;
         let state_copy = self
             .input
             .controller_state
@@ -130,6 +132,117 @@ impl DS4UApp {
                         ds_value_pct(ui, (self.gyro.processor.smoothing / 0.95) * 100.0);
                     });
 
+                    ds_section(ui, &c, "Gyro Aiming");
+                    ui.horizontal(|ui| {
+                        ui.add_space(ROW_PAD_X);
+                        ui.label(
+                            RichText::new(
+                                "Needs the ds4u daemon (virtual devices via /dev/uinput)",
+                            )
+                            .size(13.0)
+                            .italics()
+                            .color(c.text_dim()),
+                        );
+                    });
+                    ds_row(ui, |ui| {
+                        ds_label(ui, "Output");
+                        ui.horizontal_wrapped(|ui| {
+                            for (t, label) in [
+                                (GyroAimTarget::Off, "Off"),
+                                (GyroAimTarget::RightStick, "Right stick"),
+                                (GyroAimTarget::Mouse, "Mouse"),
+                            ] {
+                                let active = self.gyro.processor.aim.target == t;
+                                if ds_pill_button(ui, &c, label, active).clicked() && !active {
+                                    self.gyro.processor.aim.target = t;
+                                    aim_changed = true;
+                                }
+                            }
+                        });
+                    });
+
+                    if self.gyro.processor.aim.target != GyroAimTarget::Off {
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Active");
+                            ui.horizontal_wrapped(|ui| {
+                                for (a, label) in [
+                                    (GyroActivation::Always, "Always"),
+                                    (GyroActivation::HoldL1, "Hold L1"),
+                                    (GyroActivation::HoldR1, "Hold R1"),
+                                    (GyroActivation::HoldL2, "Hold L2"),
+                                    (GyroActivation::HoldR2, "Hold R2"),
+                                ] {
+                                    let active = self.gyro.processor.aim.activation == a;
+                                    if ds_pill_button(ui, &c, label, active).clicked() && !active {
+                                        self.gyro.processor.aim.activation = a;
+                                        aim_changed = true;
+                                    }
+                                }
+                            });
+                        });
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Horizontal speed");
+                            if ds_slider(
+                                ui,
+                                &c,
+                                &mut self.gyro.processor.aim.sensitivity_x,
+                                0.1..=4.0,
+                            )
+                            .changed()
+                            {
+                                aim_changed = true;
+                            }
+                            ds_value_pct(ui, (self.gyro.processor.aim.sensitivity_x / 4.0) * 100.0);
+                        });
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Vertical speed");
+                            if ds_slider(
+                                ui,
+                                &c,
+                                &mut self.gyro.processor.aim.sensitivity_y,
+                                0.1..=4.0,
+                            )
+                            .changed()
+                            {
+                                aim_changed = true;
+                            }
+                            ds_value_pct(ui, (self.gyro.processor.aim.sensitivity_y / 4.0) * 100.0);
+                        });
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Deadzone");
+                            if ds_slider(ui, &c, &mut self.gyro.processor.aim.deadzone, 0.0..=5.0)
+                                .changed()
+                            {
+                                aim_changed = true;
+                            }
+                            ui.label(
+                                RichText::new(format!(
+                                    "{:.1}°/s",
+                                    self.gyro.processor.aim.deadzone
+                                ))
+                                .size(12.0)
+                                .color(c.text_dim()),
+                            );
+                        });
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Invert horizontal");
+                            if ds_toggle(ui, &c, &mut self.gyro.processor.aim.invert_x).changed() {
+                                aim_changed = true;
+                            }
+                        });
+
+                        ds_row(ui, |ui| {
+                            ds_label(ui, "Invert vertical");
+                            if ds_toggle(ui, &c, &mut self.gyro.processor.aim.invert_y).changed() {
+                                aim_changed = true;
+                            }
+                        });
+                    }
+
                     ds_section(ui, &c, "Live Readout");
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
@@ -152,6 +265,11 @@ impl DS4UApp {
 
         if changed {
             self.apply_gyro();
+            self.sync_profile();
+        }
+
+        if aim_changed {
+            self.apply_input_transform();
             self.sync_profile();
         }
     }
