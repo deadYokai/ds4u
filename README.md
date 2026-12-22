@@ -4,16 +4,17 @@
 
 ## Support project itself:
 
-[![MySite](https://img.shields.io/badge/yokai.digital-black?style=for-the-badge)](https://yokai.digital)
-[![Paypal](https://img.shields.io/badge/Paypal-black?style=for-the-badge&logo=paypal)](https://www.paypal.com/donate/?hosted_button_id=RLGYGXH4LZ8PC)
-[![Monobank](https://img.shields.io/badge/Monobank-black?style=for-the-badge)](https://send.monobank.ua/jar/9oVcUiHxPd)
+[![Donatello](https://img.shields.io/badge/Donatello-00457C?style=for-the-badge)](https://donatello.to/deadyokai)
+[![PayPal](https://img.shields.io/badge/PayPal-00457C?style=for-the-badge&logo=paypal&logoColor=white)](https://www.paypal.com/donate/?hosted_button_id=RLGYGXH4LZ8PC)
+[![Patreon](https://img.shields.io/badge/Patreon-F96854?style=for-the-badge&logo=patreon&logoColor=white)](https://www.patreon.com/c/MyNameIsKitsune)
+[![Monobank](https://img.shields.io/badge/Monobank-000000?style=for-the-badge)](https://send.monobank.ua/jar/9oVcUiHxPd)
 [![Liberapay](https://img.shields.io/liberapay/receives/deadYokai.svg?logo=liberapay&style=for-the-badge&logoColor=white&labelColor=black&color=orange&label=Liberapay)](https://liberapay.com/deadYokai/donate)
 
 ---
 
-[![Gitea](https://img.shields.io/badge/Gitea-Repo-black)](https://git.yokai.digital/deadYokai/ds4u)
-[![GitLab](https://img.shields.io/badge/GitLab-Mirror-orange)](https://gitlab.com/deadYokai/ds4u)
-[![GitHub](https://img.shields.io/badge/GitHub-Mirror-black)](https://github.com/deadYokai/ds4u)
+[![Gitea](https://img.shields.io/badge/Gitea-Repo-black?style=for-the-badge)](https://git.yokai.digital/deadYokai/ds4u)
+[![GitLab](https://img.shields.io/badge/GitLab-Mirror-orange?style=for-the-badge)](https://gitlab.com/deadYokai/ds4u)
+[![GitHub](https://img.shields.io/badge/GitHub-Mirror-black?style=for-the-badge)](https://github.com/deadYokai/ds4u)
 
 [![AUR](https://img.shields.io/aur/version/ds4u?style=for-the-badge)](https://aur.archlinux.org/packages/ds4u)
 [![AURGIT](https://img.shields.io/aur/version/ds4u-git?style=for-the-badge)](https://aur.archlinux.org/packages/ds4u-git)
