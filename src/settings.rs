@@ -35,6 +35,8 @@ pub struct Settings {
     pub idle_poweroff_minutes: u32,
     #[serde(default)]
     pub virtual_backend: VirtualBackend,
+    #[serde(default)]
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -48,6 +50,7 @@ impl Default for Settings {
             low_battery_percent: default_low_battery(),
             idle_poweroff_minutes: 0,
             virtual_backend: VirtualBackend::Uinput,
+            language: "".to_string(), // follow system
         }
     }
 }

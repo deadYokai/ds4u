@@ -1,4 +1,5 @@
 use egui::{Color32, RichText, TextEdit, Ui, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 
@@ -21,28 +22,29 @@ impl DS4UApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ds_section(ui, &c, "Active");
+                ds_section(ui, &c, t!("profiles.active"));
                 ds_row(ui, |ui| {
                     ds_label(ui, &cur_name);
-                    if ds_pill_button(ui, &c, "Save", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("profiles.save"), false).clicked() {
                         self.sync_profile();
-                        self.status_message = format!("Saved profile '{}'", cur_name);
+                        self.status_message =
+                            t!("profiles.saved_profile_name", name = cur_name).to_string();
                     }
                     ui.add_space(8.0);
-                    if ds_pill_button(ui, &c, "Reload", false).clicked()
+                    if ds_pill_button(ui, &c, t!("profiles.reload"), false).clicked()
                         && let Ok(p) = self.profile_manager.load_profile(&cur_name)
                     {
                         self.load_profile(&p);
-                        self.status_message = format!("Reloaded '{}'", cur_name);
+                        self.status_message = t!("profiles.reloaded_name", name = cur_name).to_string();
                     }
                 });
 
-                ds_section(ui, &c, "Create");
+                ds_section(ui, &c, t!("profiles.create"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Name");
+                    ds_label(ui, t!("profiles.name"));
                     ui.add(
                         TextEdit::singleline(&mut self.profile_edit_name)
-                            .hint_text("Profile name")
+                            .hint_text(t!("profiles.profile_name"))
                             .desired_width(220.0),
                     );
                     ui.add_space(8.0);
@@ -50,13 +52,13 @@ impl DS4UApp {
                         && !self
                             .profile_manager
                             .profile_exists(self.profile_edit_name.trim());
-                    let resp = ds_pill_button(ui, &c, "Create", false);
+                    let resp = ds_pill_button(ui, &c, t!("profiles.create"), false);
                     if enabled && resp.clicked() {
                         do_create = true;
                     }
                 });
 
-                ds_section(ui, &c, "All Profiles");
+                ds_section(ui, &c, t!("profiles.all_profiles"));
                 for p in self.profile_manager.list_profiles() {
                     let selected = p.name == cur_name;
                     let name = p.name.clone();
@@ -76,17 +78,17 @@ impl DS4UApp {
                             egui::Label::new(lbl).selectable(false),
                         );
 
-                        if !selected && ds_pill_button(ui, &c, "Activate", false).clicked() {
+                        if !selected && ds_pill_button(ui, &c, t!("profiles.activate"), false).clicked() {
                             switch_to = Some(name.clone());
                         }
                         if name != "Default" {
                             ui.add_space(8.0);
-                            let resp = ds_pill_button(ui, &c, "Delete", false);
+                            let resp = ds_pill_button(ui, &c, t!("profiles.delete"), false);
                             if resp.clicked() {
                                 delete = Some(name.clone());
                             }
                         }
-                        let tag = if selected { "Active" } else { "Saved" };
+                        let tag = if selected { t!("profiles.active") } else { t!("profiles.saved") };
                         ds_value_text(ui, tag);
                     });
                 }
@@ -95,23 +97,23 @@ impl DS4UApp {
         if do_create {
             let name = self.profile_edit_name.trim().to_string();
             if self.create_profile(&name) {
-                self.status_message = format!("Created profile '{}'", name);
+                self.status_message = t!("profiles.created_profile_name", name = name).to_string();
                 self.profile_edit_name.clear();
             } else {
-                self.error_message = "Failed to create profile".to_string();
+                self.error_message = t!("profiles.failed_to_create_profile").to_string();
             }
         }
         if let Some(name) = switch_to
             && let Ok(p) = self.profile_manager.load_profile(&name)
         {
             self.load_profile(&p);
-            self.status_message = format!("Activated '{}'", name);
+            self.status_message = t!("profiles.activated_name", name = name).to_string();
         }
         if let Some(name) = delete {
             if self.delete_profile(&name) {
-                self.status_message = format!("Deleted '{}'", name);
+                self.status_message = t!("profiles.deleted_name", name = name).to_string();
             } else {
-                self.error_message = format!("Failed to delete '{}'", name);
+                self.error_message = t!("profiles.failed_to_delete_name", name = name).to_string();
             }
         }
     }

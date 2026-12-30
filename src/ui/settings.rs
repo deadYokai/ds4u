@@ -1,4 +1,5 @@
 use egui::{Color32, RichText, Sense, Stroke, StrokeKind, Ui, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::settings::{GameRule, VirtualBackend};
@@ -13,9 +14,9 @@ impl DS4UApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ds_section(ui, &c, "Theme");
+                ds_section(ui, &c, t!("settings.theme"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Active");
+                    ds_label(ui, t!("settings.active"));
                     ui.label(
                         RichText::new(&self.theme.name)
                             .size(20.0)
@@ -23,7 +24,7 @@ impl DS4UApp {
                             .color(c.accent()),
                     );
                     ui.add_space(12.0);
-                    if ds_pill_button(ui, &c, "Refresh", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("settings.refresh"), false).clicked() {
                         self.theme_manager.reload();
                     }
                 });
@@ -86,17 +87,53 @@ impl DS4UApp {
                     });
                 });
 
-                ds_section(ui, &c, "Daemon");
+                let current = self.settings.language.clone();
+                let mut chosen: Option<String> = None;
+                ds_section(ui, &c, t!("settings.language"));
+                ds_row(ui, |ui| {
+                    ds_label(ui, t!("settings.language"));
+                    let shown = if current.is_empty() {
+                        t!("settings.language_auto").to_string()
+                    } else {
+                        crate::locale::locales()
+                            .iter()
+                            .find(|(c, _)| *c == current)
+                            .map(|(_, n)| n.clone())
+                            .unwrap_or(current.clone())
+                    };
+                    egui::ComboBox::from_id_salt("language")
+                        .selected_text(shown)
+                        .show_ui(ui, |ui| {
+                            if ui
+                                .selectable_label(current.is_empty(), t!("settings.language_auto"))
+                                .clicked()
+                            {
+                                chosen = Some(String::new());
+                            }
+                            for (code, name) in crate::locale::locales() {
+                                if ui.selectable_label(current == *code, name).clicked() {
+                                    chosen = Some(code.clone());
+                                }
+                            }
+                        });
+                });
+                if let Some(l) = chosen {
+                    self.settings.language = l;
+                    crate::locale::apply(&self.settings.language);
+                    settings_changed = true;
+                }
+
+                ds_section(ui, &c, t!("settings.daemon"));
 
                 let alive = self.daemon_alive();
                 let via = self.using_daemon();
 
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Status");
+                    ds_label(ui, t!("settings.status"));
                     let (txt, col) = if alive {
-                        ("Running", c.success())
+                        (t!("settings.running"), c.success())
                     } else {
-                        ("Not running", c.error())
+                        (t!("settings.not_running"), c.error())
                     };
                     let (dot, _) = ui.allocate_exact_size(vec2(10.0, 10.0), Sense::hover());
                     ui.painter().circle_filled(dot.center(), 4.0, col);
@@ -104,56 +141,58 @@ impl DS4UApp {
                     ui.label(RichText::new(txt).size(18.0).color(col));
                     ui.add_space(16.0);
                     if alive {
-                        if ds_pill_button(ui, &c, "Stop", false).clicked() {
+                        if ds_pill_button(ui, &c, t!("settings.stop"), false).clicked() {
                             self.stop_daemon_process();
                         }
-                    } else if ds_pill_button(ui, &c, "Start", false).clicked() {
+                    } else if ds_pill_button(ui, &c, t!("settings.start"), false).clicked() {
                         self.start_daemon_process();
                     }
                     ui.add_space(6.0);
-                    if ds_pill_button(ui, &c, "Refresh", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("settings.refresh"), false).clicked() {
                         self.refresh_daemon_state();
                     }
                 });
 
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Connection");
+                    ds_label(ui, t!("settings.connection"));
                     let (txt, col) = if via {
-                        ("Via daemon", c.accent())
+                        (t!("settings.daemon"), c.accent())
                     } else {
-                        ("Direct", c.warning())
+                        (t!("settings.app"), c.warning())
                     };
                     ui.label(RichText::new(txt).size(18.0).strong().color(col));
                     ui.add_space(16.0);
                     if alive {
                         if via {
-                            if ds_pill_button(ui, &c, "Use direct", false).clicked() {
+                            if ds_pill_button(ui, &c, t!("settings.use_app"), false).clicked() {
                                 self.detach_daemon();
                             }
-                        } else if ds_pill_button(ui, &c, "Use daemon", false).clicked() {
+                        } else if ds_pill_button(ui, &c, t!("settings.use_daemon"), false).clicked()
+                        {
                             self.attach_daemon();
                         }
                     }
                 });
 
-                ds_section(ui, &c, "Virtual controller");
+                ds_section(ui, &c, t!("settings.virtual_controller"));
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
                     ui.label(
-                        RichText::new(
-                            "Applies when the controller reconnects. UHID needs access to /dev/uhid.",
-                        )
-                        .size(13.0)
-                        .italics()
-                        .color(c.text_dim()),
+                        RichText::new(t!("settings.applies_when_the_controller_reconnects"))
+                            .size(13.0)
+                            .italics()
+                            .color(c.text_dim()),
                     );
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Backend");
+                    ds_label(ui, t!("settings.backend"));
                     ui.horizontal_wrapped(|ui| {
                         for (b, label) in [
-                            (VirtualBackend::Uinput, "Compatible (uinput)"),
-                            (VirtualBackend::Uhid, "Full DualSense (UHID, experimental)"),
+                            (VirtualBackend::Uinput, t!("settings.compatible_uinput")),
+                            (
+                                VirtualBackend::Uhid,
+                                t!("settings.full_dualsense_uhid_experimental"),
+                            ),
                         ] {
                             let active = self.settings.virtual_backend == b;
                             if ds_pill_button(ui, &c, label, active).clicked() && !active {
@@ -164,11 +203,11 @@ impl DS4UApp {
                     });
                 });
 
-                ds_section(ui, &c, "Automation");
+                ds_section(ui, &c, t!("settings.automation"));
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
                     ui.label(
-                        RichText::new("Runs in the ds4u daemon.")
+                        RichText::new(t!("settings.runs_in_the_ds4u_daemon"))
                             .size(13.0)
                             .italics()
                             .color(c.text_dim()),
@@ -176,13 +215,13 @@ impl DS4UApp {
                 });
 
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Shortcuts");
+                    ds_label(ui, t!("settings.shortcuts"));
                     if ds_toggle(ui, &c, &mut self.settings.shortcuts).changed() {
                         settings_changed = true;
                     }
                     ui.add_space(12.0);
                     ui.label(
-                        RichText::new("PS + D-pad left/right: profile. Hold PS + Options: power off.")
+                        RichText::new(t!("settings.ps_d_pad_left_right"))
                             .size(13.0)
                             .color(c.text_dim()),
                     );
@@ -190,7 +229,7 @@ impl DS4UApp {
 
                 let mut low = self.settings.low_battery_percent as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Low battery");
+                    ds_label(ui, t!("settings.low_battery"));
                     if ds_slider_int(ui, &c, &mut low, 0..=50).changed() {
                         self.settings.low_battery_percent = low as u8;
                         settings_changed = true;
@@ -198,7 +237,7 @@ impl DS4UApp {
                     ds_value_text(
                         ui,
                         &if low == 0 {
-                            "Off".to_string()
+                            t!("settings.off").to_string()
                         } else {
                             format!("{low}%")
                         },
@@ -207,7 +246,7 @@ impl DS4UApp {
 
                 let mut idle = self.settings.idle_poweroff_minutes as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Idle power-off");
+                    ds_label(ui, t!("settings.idle_power_off"));
                     if ds_slider_int(ui, &c, &mut idle, 0..=60).changed() {
                         self.settings.idle_poweroff_minutes = idle as u32;
                         settings_changed = true;
@@ -215,23 +254,21 @@ impl DS4UApp {
                     ds_value_text(
                         ui,
                         &if idle == 0 {
-                            "Off".to_string()
+                            t!("settings.off").to_string()
                         } else {
-                            format!("{idle} min")
+                            t!("settings.amount_min", amount = idle).to_string()
                         },
                     );
                 });
 
-                ds_section(ui, &c, "Game profiles");
+                ds_section(ui, &c, t!("settings.game_profiles"));
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
                     ui.label(
-                        RichText::new(
-                            "The first rule whose process is running wins. A * at either end is a wildcard.",
-                        )
-                        .size(13.0)
-                        .italics()
-                        .color(c.text_dim()),
+                        RichText::new(t!("settings.the_first_rule_whose_process"))
+                            .size(13.0)
+                            .italics()
+                            .color(c.text_dim()),
                     );
                 });
 
@@ -255,7 +292,7 @@ impl DS4UApp {
                             settings_changed = true;
                         }
                         let shown = if rule.profile.is_empty() {
-                            "Profile".to_string()
+                            t!("settings.game_profile").to_string()
                         } else {
                             rule.profile.clone()
                         };
@@ -271,7 +308,7 @@ impl DS4UApp {
                                     }
                                 }
                             });
-                        if ds_pill_button(ui, &c, "Remove", false).clicked() {
+                        if ds_pill_button(ui, &c, t!("settings.remove"), false).clicked() {
                             remove = Some(i);
                         }
                     });
@@ -281,7 +318,7 @@ impl DS4UApp {
                     settings_changed = true;
                 }
                 ds_row(ui, |ui| {
-                    if ds_pill_button(ui, &c, "Add rule", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("settings.add_rule"), false).clicked() {
                         self.settings.game_rules.push(GameRule {
                             process: String::new(),
                             profile: String::new(),

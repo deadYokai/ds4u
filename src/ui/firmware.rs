@@ -1,4 +1,5 @@
 use egui::{Color32, Pos2, Rect, RichText, Sense, Stroke, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::firmware::get_product_name;
@@ -57,13 +58,14 @@ fn paint_progress(ui: &Ui, c: &ThemeColors, rect: Rect, t: f32) {
     p.rect_filled(fill, 2.0, c.accent());
 }
 
-fn paint_status_dot(ui: &mut Ui, color: Color32, text: &str) {
+fn paint_status_dot(ui: &mut Ui, color: Color32, text: impl Into<String>) {
     let font_size = 18.0;
     let dot_r = 5.5;
     let gap = 8.0;
+    let text = text.into();
     let galley =
         ui.painter()
-            .layout_no_wrap(text.into(), egui::FontId::proportional(font_size), color);
+            .layout_no_wrap(text.clone(), egui::FontId::proportional(font_size), color);
     let w = dot_r * 2.0 + gap + galley.size().x;
     let (rect, _) = ui.allocate_exact_size(vec2(w, ROW_HEIGHT), Sense::hover());
     let p = ui.painter();
@@ -101,12 +103,12 @@ impl DS4UApp {
 
         match result {
             Ok(()) => {
-                ds_section(ui, c, "Update Successful");
+                ds_section(ui, c, t!("firmware.update_successful"));
 
                 ds_row(ui, |ui| {
                     badge_label(ui, c.success(), c.window_bg(), paint_check);
                     ui.label(
-                        RichText::new("Firmware Updated")
+                        RichText::new(t!("firmware.firmware_updated"))
                             .size(22.0)
                             .strong()
                             .color(c.text()),
@@ -115,37 +117,37 @@ impl DS4UApp {
                 ds_row(ui, |ui| {
                     ds_label(ui, "");
                     ui.label(
-                        RichText::new("Re-read controller info to confirm the new version.")
+                        RichText::new(t!("firmware.re_read_controller_info_to"))
                             .size(14.0)
                             .color(c.text_dim()),
                     );
                 });
                 ds_row(ui, |ui| {
                     ds_label(ui, "");
-                    if connected && ds_pill_button(ui, c, "↻ Refresh now", false).clicked() {
+                    if connected && ds_pill_button(ui, c, t!("firmware.refresh_now"), false).clicked() {
                         self.refresh_firmware_info();
                         self.firmware.last_flash_result = None;
                     }
                     ui.add_space(8.0);
-                    if ds_pill_button(ui, c, "Dismiss", false).clicked() {
+                    if ds_pill_button(ui, c, t!("firmware.dismiss"), false).clicked() {
                         self.firmware.last_flash_result = None;
                     }
                 });
             }
             Err(err) => {
-                ds_section(ui, c, "Update Failed");
+                ds_section(ui, c, t!("firmware.update_failed"));
 
                 ds_row(ui, |ui| {
                     badge_label(ui, c.error(), c.window_bg(), paint_cross);
                     ui.label(
-                        RichText::new("Flash failed")
+                        RichText::new(t!("firmware.flash_failed"))
                             .size(22.0)
                             .strong()
                             .color(c.text()),
                     );
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Reason");
+                    ds_label(ui, t!("firmware.reason"));
                     let mut err = &err;
                     if err.is_empty() {
                         err = &self.error_message;
@@ -153,9 +155,9 @@ impl DS4UApp {
                     ui.label(RichText::new(err).size(15.0).color(c.error()));
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "");
+                    ds_label(ui, t!(""));
                     ui.label(
-                        RichText::new("Reconnect the controller via USB and try again.")
+                        RichText::new(t!("firmware.reconnect_the_controller_via_usb"))
                             .size(14.0)
                             .color(c.text_dim()),
                     );
@@ -163,7 +165,7 @@ impl DS4UApp {
                 ds_row(ui, |ui| {
                     ds_label(ui, "");
                     let can_retry = connected && !is_bt;
-                    if can_retry && ds_pill_button(ui, c, "Retry", false).clicked() {
+                    if can_retry && ds_pill_button(ui, c, t!("firmware.retry"), false).clicked() {
                         self.firmware.last_flash_result = None;
                         if self.firmware.is_last_flash_file {
                             self.flash_file();
@@ -173,7 +175,7 @@ impl DS4UApp {
                         self.firmware.is_last_flash_file = false;
                     }
                     ui.add_space(8.0);
-                    if ds_pill_button(ui, c, "Dismiss", false).clicked() {
+                    if ds_pill_button(ui, c, t!("firmware.dismiss"), false).clicked() {
                         self.firmware.last_flash_result = None;
                     }
                 });
@@ -182,25 +184,25 @@ impl DS4UApp {
     }
 
     fn render_flashing_panel(&mut self, ui: &mut Ui, c: &ThemeColors, status: &str, progress: u32) {
-        ds_section(ui, c, "Flashing");
+        ds_section(ui, c, t!("firmware.flashing"));
 
         ui.ctx().request_repaint();
 
         let status_text = if status.is_empty() {
-            "Preparing…".to_string()
+            t!("firmware.preparing").to_string()
         } else {
             status.to_string()
         };
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Step");
+            ds_label(ui, t!("firmware.step"));
             ui.spinner();
             ui.add_space(8.0);
             ui.label(RichText::new(status_text).size(18.0).color(c.text()));
         });
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Progress");
+            ds_label(ui, t!("firmware.progress"));
             let pct_w = 64.0;
             let bar_w = (ui.available_width() - pct_w - 12.0).max(60.0);
 
@@ -223,11 +225,13 @@ impl DS4UApp {
         });
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Notice");
+            ds_label(ui, t!("firmware.notice"));
             ui.label(
-                RichText::new("Do not disconnect • keep battery ≥ 10% • takes several minutes")
-                    .size(15.0)
-                    .color(c.warning()),
+                RichText::new(t!(
+                    "firmware.do_not_disconnect_keep_battery"
+                ))
+                .size(15.0)
+                .color(c.warning()),
             );
         });
     }
@@ -240,28 +244,28 @@ impl DS4UApp {
         is_bt: bool,
         needs_update: Option<bool>,
     ) {
-        ds_section(ui, c, "Update");
+        ds_section(ui, c, t!("firmware.update"));
         ds_row(ui, |ui| {
-            ds_label(ui, "Action");
+            ds_label(ui, t!("firmware.action"));
             let can_flash = connected && !is_bt;
             if let Some(true) = needs_update {
-                let ota = ds_pill_button(ui, c, "Download & Update", false);
+                let ota = ds_pill_button(ui, c, t!("firmware.download_update"), false);
                 if can_flash && ota.clicked() {
                     self.flash_latest();
                 }
                 ui.add_space(8.0);
             }
-            let file = ds_pill_button(ui, c, "Update from File…", false);
+            let file = ds_pill_button(ui, c, t!("firmware.update_from_file"), false);
             if can_flash && file.clicked() {
                 self.flash_file();
             }
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Notice");
+            ds_label(ui, t!("firmware.notice"));
             ui.label(
-                RichText::new(
-                    "Do not disconnect during update // battery ≥ 10% // takes several minutes",
-                )
+                RichText::new(t!(
+                    "firmware.do_not_disconnect_during_update"
+                ))
                 .size(15.0)
                 .color(c.warning()),
             );
@@ -270,7 +274,7 @@ impl DS4UApp {
             ds_row(ui, |ui| {
                 ds_label(ui, "Bluetooth");
                 ui.label(
-                    RichText::new("Switch to USB to flash")
+                    RichText::new(t!("firmware.switch_to_usb_to_flash"))
                         .size(18.0)
                         .color(c.error()),
                 );
@@ -300,7 +304,7 @@ impl DS4UApp {
                 if connected {
                     "-".into()
                 } else {
-                    "Not connected".into()
+                    t!("firmware.not_connected").into()
                 }
             });
 
@@ -326,39 +330,43 @@ impl DS4UApp {
 
         let c = self.theme.colors.clone();
 
-        ds_section(ui, &c, "Controller");
+        ds_section(ui, &c, t!("firmware.controller"));
         ds_row(ui, |ui| {
-            ds_label(ui, "Model");
+            ds_label(ui, t!("firmware.model"));
             ds_value_text_lr(ui, model);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Serial");
+            ds_label(ui, t!("firmware.serial"));
             ds_value_text_lr(ui, &serial);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Build Date");
+            ds_label(ui, t!("firmware.build_date"));
             ds_value_text_lr(ui, &build_date);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Build Time");
+            ds_label(ui, t!("firmware.build_time"));
             ds_value_text_lr(ui, &build_time);
         });
 
-        ds_section(ui, &c, "Firmware");
+        ds_section(ui, &c, t!("firmware.firmware"));
         ds_row(ui, |ui| {
-            ds_label(ui, "Current");
+            ds_label(ui, t!("firmware.current"));
             ds_value_text_lr(ui, &cur_str);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Latest");
+            ds_label(ui, t!("firmware.latest"));
             if checking {
                 ui.spinner();
                 ui.add_space(6.0);
-                ui.label(RichText::new("Checking…").size(18.0).color(c.text_dim()));
+                ui.label(
+                    RichText::new(t!("firmware.checking"))
+                        .size(18.0)
+                        .color(c.text_dim()),
+                );
             } else if let Some(ver) = latest_str.as_ref() {
                 ds_value_text_lr(ui, ver);
             } else if connected {
-                if ds_pill_button(ui, &c, "Check", false).clicked() {
+                if ds_pill_button(ui, &c, t!("firmware.check"), false).clicked() {
                     self.fetch_latest_verision_async();
                 }
             } else {
@@ -367,19 +375,19 @@ impl DS4UApp {
         });
         if connected {
             ds_row(ui, |ui| {
-                ds_label(ui, "Refresh");
-                if ds_pill_button(ui, &c, "↻ Re-read info", false).clicked() {
+                ds_label(ui, t!("firmware.refresh"));
+                if ds_pill_button(ui, &c, t!("firmware.re_read_info"), false).clicked() {
                     self.refresh_firmware_info();
                 }
             });
         }
         if let Some(nu) = needs_update {
             ds_row(ui, |ui| {
-                ds_label(ui, "Status");
+                ds_label(ui, t!("firmware.status"));
                 let (txt, col) = if nu {
-                    ("Update available", c.warning())
+                    (t!("firmware.update_available"), c.warning())
                 } else {
-                    ("Up to date", c.success())
+                    (t!("firmware.up_to_date"), c.success())
                 };
                 paint_status_dot(ui, col, txt);
             });

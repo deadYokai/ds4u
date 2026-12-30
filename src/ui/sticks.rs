@@ -1,4 +1,5 @@
 use egui::{Align2, Color32, Pos2, Sense, Stroke, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::common::SensitivityCurve;
@@ -7,7 +8,7 @@ use crate::theme::ThemeColors;
 use super::widgets::{ds_label, ds_row, ds_section, ds_slider, ds_toggle, ds_value_pct};
 
 struct StickSide<'a> {
-    label: &'a str,
+    label: String,
     combo_id: &'a str,
     deadzone: &'a mut f32,
     outer: &'a mut f32,
@@ -217,33 +218,33 @@ impl DS4UApp {
         ds_section(ui, c, side.label);
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Deadzone");
+            ds_label(ui, t!("sticks.deadzone"));
             if ds_slider(ui, c, side.deadzone, 0.0..=0.5).changed() {
                 changed = true;
             }
             ds_value_pct(ui, *side.deadzone * 100.0);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Outer");
+            ds_label(ui, t!("sticks.outer"));
             if ds_slider(ui, c, side.outer, 0.5..=1.0).changed() {
                 changed = true;
             }
             ds_value_pct(ui, *side.outer * 100.0);
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Curve");
+            ds_label(ui, t!("sticks.curve"));
             if Self::curve_combo(ui, side.combo_id, side.curve) {
                 changed = true;
             }
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Invert X");
+            ds_label(ui, t!("sticks.invert_x"));
             if ds_toggle(ui, c, side.invert_x).changed() {
                 changed = true;
             }
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Invert Y");
+            ds_label(ui, t!("sticks.invert_y"));
             if ds_toggle(ui, c, side.invert_y).changed() {
                 changed = true;
             }
@@ -305,7 +306,7 @@ impl DS4UApp {
                                     ui,
                                     &c,
                                     StickSide {
-                                        label: "Left Stick",
+                                        label: t!("sticks.left_stick").to_string(),
                                         combo_id: "left_curve",
                                         deadzone: &mut self.sticks.left_deadzone,
                                         outer: &mut self.sticks.left_outer_deadzone,
@@ -334,7 +335,7 @@ impl DS4UApp {
                                     ui,
                                     &c,
                                     StickSide {
-                                        label: "Right Stick",
+                                        label: t!("sticks.right_stick").to_string(),
                                         combo_id: "right_curve",
                                         deadzone: &mut self.sticks.right_deadzone,
                                         outer: &mut self.sticks.right_outer_deadzone,
@@ -359,9 +360,9 @@ impl DS4UApp {
                         egui::Stroke::new(1.0_f32, crate::ui::widgets::sep_color(&c)),
                     );
                 });
-                ds_section(ui, &c, "Options");
+                ds_section(ui, &c, t!("sticks.options"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Swap L / R");
+                    ds_label(ui, t!("sticks.swap_l_r"));
                     if ds_toggle(ui, &c, &mut self.sticks.swap).changed() {
                         any_changed = true;
                     }

@@ -29,6 +29,7 @@ evdev = "0.13.2"
 notify-rust = "4.19.0"
 bluer = { version = "0.17.4", features = ["bluetoothd"] }
 tokio = { version = "1.54.2", features = ["rt", "macros"] }
+rust-i18n = "4.2.4"
 
 [features]
 default = []

@@ -1,4 +1,5 @@
 use egui::{Color32, CornerRadius, RichText, Sense, Stroke, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::common::TouchpadMode;
@@ -71,11 +72,11 @@ impl DS4UApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ds_section(ui, &c, "Touchpad");
+                ds_section(ui, &c, t!("touchpad.touchpad"));
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
                     ui.label(
-                        RichText::new("Needs the daemon to be enabled")
+                        RichText::new(t!("touchpad.needs_the_daemon_to_be"))
                             .size(13.0)
                             .italics()
                             .color(c.text_dim()),
@@ -83,16 +84,18 @@ impl DS4UApp {
                 });
                 ui.add_space(2.0);
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Mode");
+                    ds_label(ui, t!("touchpad.mode"));
                     ui.horizontal_wrapped(|ui| {
                         for (m, label) in &[
-                            (TouchpadMode::Mouse, "Mouse"),
-                            (TouchpadMode::GesturesOnly, "Gestures only"),
-                            (TouchpadMode::PassThrough, "Pass-through"),
-                            (TouchpadMode::Disabled, "Disabled"),
+                            (TouchpadMode::Mouse, t!("touchpad.mouse")),
+                            (TouchpadMode::GesturesOnly, t!("touchpad.gestures_only")),
+                            (TouchpadMode::PassThrough, t!("touchpad.pass_through")),
+                            (TouchpadMode::Disabled, t!("touchpad.disabled")),
                         ] {
                             let active = self.touchpad.mode == *m;
-                            if ds_pill_button(ui, &c, label, active).clicked() && !active {
+                            if ds_pill_button(ui, &c, label.to_string(), active).clicked()
+                                && !active
+                            {
                                 self.touchpad.mode = *m;
                                 changed = true;
                             }
@@ -104,7 +107,7 @@ impl DS4UApp {
 
                 if interactive && matches!(self.touchpad.mode, TouchpadMode::Mouse) {
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Sensitivity");
+                        ds_label(ui, t!("touchpad.sensitivity"));
                         if ds_slider(ui, &c, &mut self.touchpad.sensitivity, 0.1..=3.0).changed() {
                             changed = true;
                         }
@@ -115,29 +118,29 @@ impl DS4UApp {
                     });
 
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Tap to click");
+                        ds_label(ui, t!("touchpad.tap_to_click"));
                         if ds_toggle(ui, &c, &mut self.touchpad.tap_to_click).changed() {
                             changed = true;
                         }
                     });
 
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Natural scrolling");
+                        ds_label(ui, t!("touchpad.natural_scrolling"));
                         if ds_toggle(ui, &c, &mut self.touchpad.natural_scrolling).changed() {
                             changed = true;
                         }
                     });
                 }
 
-                ds_section(ui, &c, "Display");
+                ds_section(ui, &c, t!("touchpad.display"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Show overlay");
+                    ds_label(ui, t!("touchpad.show_overlay"));
                     if ds_toggle(ui, &c, &mut self.touchpad.show_overlay).changed() {
                         show_only_changed = true;
                     }
                 });
 
-                ds_section(ui, &c, "Live preview");
+                ds_section(ui, &c, t!("touchpad.live_preview"));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     ui.add_space(ROW_PAD_X);
@@ -145,7 +148,7 @@ impl DS4UApp {
                         Self::render_touchpad_visual(ui, self, &c);
                     } else {
                         ui.label(
-                            RichText::new("Waiting for input…")
+                            RichText::new(t!("touchpad.waiting_for_input"))
                                 .size(18.0)
                                 .color(c.warning()),
                         );
@@ -156,7 +159,8 @@ impl DS4UApp {
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_space(ROW_PAD_X);
-                        let mut line = format!("active: {}", s.touch_count);
+                        let mut line =
+                            t!("touchpad.active_touch_count", touch_count = s.touch_count).to_string();
                         for (i, pt) in s.touch_points.iter().enumerate() {
                             if pt.active {
                                 line.push_str(&format!("  #{}={}:({},{})", i, pt.id, pt.x, pt.y));

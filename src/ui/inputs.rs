@@ -3,6 +3,7 @@ use egui::{
     Color32, CornerRadius, Image, Painter, Pos2, Rect, RichText, Sense, Stroke, StrokeKind, Ui,
     Vec2, include_image, pos2, vec2,
 };
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::inputs::*;
@@ -17,7 +18,7 @@ impl DS4UApp {
         ui.add_space(20.0);
         ui.vertical_centered(|ui| {
             ui.label(
-                RichText::new("LIVE VISUALISATION")
+                RichText::new(t!("inputs.live_visualisation"))
                     .size(15.0)
                     .strong()
                     .color(c.accent())
@@ -260,7 +261,11 @@ impl DS4UApp {
                             + (pt.y as f32 / TOUCHPAD_MAX_Y as f32) * tp_h;
                         let dot = map(svgx, svgy);
                         painter.circle_filled(dot, 2.5 * scale, c.accent());
-                        painter.circle_stroke(dot, 2.5 * scale, Stroke::new(0.8_f32, Color32::WHITE));
+                        painter.circle_stroke(
+                            dot,
+                            2.5 * scale,
+                            Stroke::new(0.8_f32, Color32::WHITE),
+                        );
                     }
                 }
             }

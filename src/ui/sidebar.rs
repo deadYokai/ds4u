@@ -1,4 +1,5 @@
 use egui::{Color32, CornerRadius, Rect, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use super::widgets;
 use crate::app::DS4UApp;
@@ -6,20 +7,22 @@ use crate::common::DSE_PID;
 use crate::state::Section;
 use crate::ui::widgets::{accent_alpha, sep_color};
 
-const NAV: &[(Section, &str)] = &[
-    (Section::Inputs, "Inputs"),
-    (Section::Buttons, "Mapping"),
-    (Section::Sticks, "Sticks"),
-    (Section::Triggers, "Triggers"),
-    (Section::Haptics, "Haptics"),
-    (Section::Gyroscope, "Motion"),
-    (Section::Touchpad, "Touchpad"),
-    (Section::Lightbar, "Lightbar"),
-    (Section::Audio, "Audio"),
-    (Section::Profiles, "Profiles"),
-    (Section::Advanced, "Advanced"),
-    (Section::Settings, "Settings"),
-];
+static NAV: std::sync::LazyLock<Vec<(Section, String)>> = std::sync::LazyLock::new(|| {
+    vec![
+        (Section::Inputs, t!("sidebar.inputs").to_string()),
+        (Section::Buttons, t!("sidebar.mapping").to_string()),
+        (Section::Sticks, t!("sidebar.sticks").to_string()),
+        (Section::Triggers, t!("sidebar.triggers").to_string()),
+        (Section::Haptics, t!("sidebar.haptics").to_string()),
+        (Section::Gyroscope, t!("sidebar.motion").to_string()),
+        (Section::Touchpad, t!("sidebar.touchpad").to_string()),
+        (Section::Lightbar, t!("sidebar.lightbar").to_string()),
+        (Section::Audio, t!("sidebar.audio").to_string()),
+        (Section::Profiles, t!("sidebar.profiles").to_string()),
+        (Section::Advanced, t!("sidebar.advanced").to_string()),
+        (Section::Settings, t!("sidebar.settings").to_string()),
+    ]
+});
 
 impl DS4UApp {
     pub(crate) fn cycle_section(&mut self, dir: i32) {
@@ -147,9 +150,9 @@ impl DS4UApp {
                 let via_daemon = self.using_daemon();
                 ui.label(
                     RichText::new(if connected {
-                        "Connected"
+                        t!("sidebar.connected")
                     } else {
-                        "Searching..."
+                        t!("sidebar.searching")
                     })
                     .size(15.0)
                     .color(Color32::from_rgba_unmultiplied(255, 255, 255, 153)),
@@ -159,10 +162,10 @@ impl DS4UApp {
                 ui.painter().circle_filled(dot.center(), 4.0, col);
                 if connected && !via_daemon {
                     ui.add_space(8.0);
-                    let label = "DIRECT";
+                    let label = t!("sidebar.app").to_string();
                     let pad = vec2(8.0, 3.0);
                     let galley = ui.painter().layout_no_wrap(
-                        label.into(),
+                        label.clone(),
                         egui::FontId::proportional(11.0),
                         c.warning(),
                     );
@@ -189,18 +192,18 @@ impl DS4UApp {
 
     pub(crate) fn render_header(&mut self, ui: &mut Ui) {
         let title = match self.active_section {
-            Section::Inputs => "Controller Inputs",
-            Section::Buttons => "Button Mapping",
-            Section::Sticks => "Analog Sticks",
-            Section::Triggers => "Adaptive Triggers",
-            Section::Haptics => "Haptics & Vibration",
-            Section::Gyroscope => "Motion / Gyro",
-            Section::Touchpad => "Touchpad",
-            Section::Lightbar => "Lightbar & LEDs",
-            Section::Audio => "Audio",
-            Section::Profiles => "Profiles",
-            Section::Advanced => "Advanced",
-            Section::Settings => "Settings",
+            Section::Inputs => t!("sidebar.controller_inputs"),
+            Section::Buttons => t!("sidebar.button_mapping"),
+            Section::Sticks => t!("sidebar.analog_sticks"),
+            Section::Triggers => t!("sidebar.adaptive_triggers"),
+            Section::Haptics => t!("sidebar.haptics_vibration"),
+            Section::Gyroscope => t!("sidebar.motion_gyro"),
+            Section::Touchpad => t!("sidebar.touchpad"),
+            Section::Lightbar => t!("sidebar.lightbar_leds"),
+            Section::Audio => t!("sidebar.audio"),
+            Section::Profiles => t!("sidebar.profiles"),
+            Section::Advanced => t!("sidebar.advanced"),
+            Section::Settings => t!("sidebar.settings"),
         };
         ui.horizontal_centered(|ui| {
             ui.label(RichText::new(title).size(22.0).strong());
@@ -249,7 +252,7 @@ impl DS4UApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                for (sec, label) in NAV {
+                for (sec, label) in NAV.iter() {
                     if !connected && *sec != Section::Settings {
                         continue;
                     }
@@ -283,16 +286,16 @@ impl DS4UApp {
     }
 
     fn render_device_picker(&mut self, ui: &mut Ui) {
-        // if self.devices.len() < 2 {
-        //     return;
-        // }
+        if self.devices.len() < 2 {
+            return;
+        }
         let mut pick: Option<String> = None;
 
         ui.add_space(10.0);
         ui.horizontal(|ui| {
             ui.add_space(20.0);
             ui.label(
-                RichText::new("CONTROLLERS")
+                RichText::new(t!("sidebar.controllers"))
                     .size(11.0)
                     .color(Color32::from_rgba_unmultiplied(255, 255, 255, 102)),
             );

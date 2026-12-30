@@ -1,9 +1,7 @@
 #![forbid(unsafe_code)]
-use std::env;
-
-use crate::app::DS4UApp;
-
 use self::ipc::IpcClient;
+use crate::app::DS4UApp;
+use std::env;
 
 mod app;
 mod automation;
@@ -18,6 +16,7 @@ mod input_grab;
 mod input_poller;
 mod inputs;
 mod ipc;
+mod locale;
 mod motion;
 mod profiles;
 mod settings;
@@ -31,9 +30,11 @@ mod usb_haptics;
 mod util;
 mod virtual_gamepad;
 
+rust_i18n::i18n!("locales");
+
 fn main() -> Result<(), eframe::Error> {
     let args: Vec<String> = env::args().collect();
-
+    locale::apply(&settings::SettingsManager::new().load().language);
     if args.iter().any(|a| a == "--daemon") {
         daemon::run_daemon();
         return Ok(());

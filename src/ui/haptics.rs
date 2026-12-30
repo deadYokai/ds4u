@@ -1,4 +1,5 @@
 use egui::{Color32, CornerRadius, Pos2, RichText, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::common::HapticPattern;
@@ -7,13 +8,16 @@ use crate::ui::widgets::{ds_pill_button, ds_slider};
 
 use super::widgets::{ds_label, ds_row, ds_section, ds_slider_int, ds_value_pct};
 
-const PATTERNS: &[(HapticPattern, &str)] = &[
-    (HapticPattern::None, "Off"),
-    (HapticPattern::Constant, "Constant"),
-    (HapticPattern::Pulse, "Pulse"),
-    (HapticPattern::Ramp, "Ramp"),
-    (HapticPattern::Wave, "Wave"),
-];
+const PATTERNS: std::sync::LazyLock<Vec<(HapticPattern, String)>> =
+    std::sync::LazyLock::new(|| {
+        vec![
+            (HapticPattern::None, t!("haptics.off").to_string()),
+            (HapticPattern::Constant, t!("haptics.constant").to_string()),
+            (HapticPattern::Pulse, t!("haptics.pulse").to_string()),
+            (HapticPattern::Ramp, t!("haptics.ramp").to_string()),
+            (HapticPattern::Wave, t!("haptics.wave").to_string()),
+        ]
+    });
 
 fn haptic_intensity(pattern: HapticPattern, strength: u8, speed: f32, elapsed: f32) -> f32 {
     let s = (strength.min(7) as f32 / 7.0).clamp(0.0, 1.0);
@@ -112,11 +116,11 @@ impl DS4UApp {
             .show(ui, |ui| {
                 let streaming = self.haptic_stream_active();
 
-                ds_section(ui, &c, "Pattern");
+                ds_section(ui, &c, t!("haptics.pattern"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Effect");
+                    ds_label(ui, t!("haptics.effect"));
                     ui.horizontal_wrapped(|ui| {
-                        for (p, label) in PATTERNS {
+                        for (p, label) in PATTERNS.iter() {
                             let active = self.haptic_state.pattern == *p;
                             if ds_pill_button(ui, &c, label, active).clicked() && !active {
                                 self.haptic_state.pattern = *p;
@@ -132,7 +136,7 @@ impl DS4UApp {
                 if !matches!(self.haptic_state.pattern, HapticPattern::None) {
                     let mut s = self.haptic_state.strength as i32;
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Strength");
+                        ds_label(ui, t!("haptics.strength"));
                         if ds_slider_int(ui, &c, &mut s, 0..=7).changed() {
                             self.haptic_state.strength = s as u8;
                             if in_daemon {
@@ -145,7 +149,7 @@ impl DS4UApp {
 
                     if !matches!(self.haptic_state.pattern, HapticPattern::Constant) {
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Speed");
+                            ds_label(ui, t!("haptics.speed"));
                             if ds_slider(ui, &c, &mut self.haptic_state.speed, 0.1..=10.0).changed()
                             {
                                 if in_daemon {
@@ -157,7 +161,7 @@ impl DS4UApp {
                         });
                     }
 
-                    ds_section(ui, &c, "Live preview");
+                    ds_section(ui, &c, t!("haptics.live_preview"));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_space(crate::ui::widgets::ROW_PAD_X);
@@ -173,20 +177,20 @@ impl DS4UApp {
                     });
                 }
 
-                ds_section(ui, &c, "Haptics");
+                ds_section(ui, &c, t!("haptics.haptics"));
                 if can_stream {
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Stream");
-                        let label = if streaming { "Stop" } else { "Start" };
+                        ds_label(ui, t!("haptics.stream"));
+                        let label = if streaming { t!("haptics.stop") } else { t!("haptics.start") };
                         if ds_pill_button(ui, &c, label, streaming).clicked() {
                             raw_action = Some(!streaming);
                         }
                     });
                 } else {
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Status");
+                        ds_label(ui, t!("haptics.status"));
                         ui.label(
-                            RichText::new("Connect a controller")
+                            RichText::new(t!("haptics.connect_a_controller"))
                                 .size(18.0)
                                 .italics()
                                 .color(c.text_dim()),
@@ -194,11 +198,11 @@ impl DS4UApp {
                     });
                 }
 
-                ds_section(ui, &c, "Vibration Attenuation");
+                ds_section(ui, &c, t!("haptics.vibration_attenuation"));
                 let mut rum = self.vibration.rumble as i32;
                 let mut trg = self.vibration.trigger as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Rumble");
+                    ds_label(ui, t!("haptics.rumble"));
                     if ds_slider_int(ui, &c, &mut rum, 0..=7).changed() {
                         self.vibration.rumble = rum as u8;
                         changed = true;
@@ -206,7 +210,7 @@ impl DS4UApp {
                     ds_value_pct(ui, ((7 - rum) as f32 / 7.0) * 100.0);
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Trigger");
+                    ds_label(ui, t!("haptics.trigger"));
                     if ds_slider_int(ui, &c, &mut trg, 0..=7).changed() {
                         self.vibration.trigger = trg as u8;
                         changed = true;
@@ -214,18 +218,18 @@ impl DS4UApp {
                     ds_value_pct(ui, ((7 - trg) as f32 / 7.0) * 100.0);
                 });
 
-                ds_section(ui, &c, "Test");
+                ds_section(ui, &c, t!("haptics.test"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Pulse");
-                    if ds_pill_button(ui, &c, "Left", false).clicked() {
+                    ds_label(ui, t!("haptics.pulse"));
+                    if ds_pill_button(ui, &c, t!("haptics.left"), false).clicked() {
                         self.test_rumble(255, 0, 350);
                     }
                     ui.add_space(8.0);
-                    if ds_pill_button(ui, &c, "Right", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("haptics.right"), false).clicked() {
                         self.test_rumble(0, 255, 350);
                     }
                     ui.add_space(8.0);
-                    if ds_pill_button(ui, &c, "Both", false).clicked() {
+                    if ds_pill_button(ui, &c, t!("haptics.both"), false).clicked() {
                         self.test_rumble(255, 255, 350);
                     }
                 });

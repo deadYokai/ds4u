@@ -275,7 +275,7 @@ All color values are `[R, G, B]` in the 0–255 range.
 | `~/.config/ds4u/themes/`       | Custom theme files (`<id>.json`)        |
 | `$XDG_RUNTIME_DIR/ds4u.socket` | Daemon Unix socket                      |
 
-## Contributing
+## Contributing and Localization
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -1,4 +1,7 @@
+use std::sync::LazyLock;
+
 use egui::{RichText, Ui, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::common::TriggerMode;
@@ -18,32 +21,34 @@ const ALL_MODES: &[TriggerMode] = &[
     TriggerMode::Custom,
 ];
 
-fn mode_label(m: &TriggerMode) -> &'static str {
+fn mode_label(m: &TriggerMode) -> String {
     match m {
-        TriggerMode::Off => "Off",
-        TriggerMode::Feedback => "Feedback",
-        TriggerMode::Weapon => "Weapon",
-        TriggerMode::Bow => "Bow",
-        TriggerMode::Galloping => "Galloping",
-        TriggerMode::Vibration => "Vibration",
-        TriggerMode::Machine => "Machine",
-        TriggerMode::Custom => "Custom",
+        TriggerMode::Off => t!("triggers.off").to_string(),
+        TriggerMode::Feedback => t!("triggers.feedback").to_string(),
+        TriggerMode::Weapon => t!("triggers.weapon").to_string(),
+        TriggerMode::Bow => t!("triggers.bow").to_string(),
+        TriggerMode::Galloping => t!("triggers.galloping").to_string(),
+        TriggerMode::Vibration => t!("triggers.vibration").to_string(),
+        TriggerMode::Machine => t!("triggers.machine").to_string(),
+        TriggerMode::Custom => t!("triggers.custom").to_string(),
     }
 }
 
-const RAW_MODES: &[(&str, u8)] = &[
-    ("Rigid", 0x01),
-    ("Rigid A", 0x21),
-    ("Rigid B", 0x05),
-    ("Rigid AB", 0x25),
-    ("Pulse", 0x02),
-    ("Pulse A", 0x22),
-    ("Pulse B", 0x06),
-    ("Pulse AB", 0x26),
-    ("Machine", 0x27),
-    ("Limited feedback", 0x11),
-    ("Limited weapon", 0x12),
-];
+const RAW_MODES: LazyLock<Vec<(String, u8)>> = LazyLock::new(|| {
+    vec![
+        (t!("triggers.rigid").to_string(), 0x01),
+        (t!("triggers.rigid_a").to_string(), 0x21),
+        (t!("triggers.rigid_b").to_string(), 0x05),
+        (t!("triggers.rigid_ab").to_string(), 0x25),
+        (t!("triggers.pulse").to_string(), 0x02),
+        (t!("triggers.pulse_a").to_string(), 0x22),
+        (t!("triggers.pulse_b").to_string(), 0x06),
+        (t!("triggers.pulse_ab").to_string(), 0x26),
+        (t!("triggers.machine").to_string(), 0x27),
+        (t!("triggers.limited_feedback").to_string(), 0x11),
+        (t!("triggers.limited_weapon").to_string(), 0x12),
+    ]
+});
 
 fn custom_param_label(mode: u8, i: usize) -> String {
     let hint = match (mode, i) {
@@ -61,7 +66,7 @@ impl DS4UApp {
     fn render_trigger_panel(
         ui: &mut Ui,
         c: &crate::theme::ThemeColors,
-        label: &str,
+        label: impl Into<String>,
         cfg: &mut TriggerConfig,
     ) -> bool {
         let mut changed = false;
@@ -69,7 +74,7 @@ impl DS4UApp {
         ds_section(ui, c, label);
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Presets");
+            ds_label(ui, t!("triggers.presets"));
             ui.horizontal_wrapped(|ui| {
                 for p in TriggerPreset::ALL {
                     if ds_pill_button(ui, c, p.label(), false).clicked() {
@@ -81,7 +86,7 @@ impl DS4UApp {
         });
 
         ds_row(ui, |ui| {
-            ds_label(ui, "Mode");
+            ds_label(ui, t!("triggers.mode"));
             ui.horizontal_wrapped(|ui| {
                 for m in ALL_MODES {
                     let active = std::mem::discriminant(&cfg.mode) == std::mem::discriminant(m);
@@ -96,9 +101,9 @@ impl DS4UApp {
         match cfg.mode {
             TriggerMode::Off => {
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Status");
+                    ds_label(ui, t!("triggers.status"));
                     ui.label(
-                        RichText::new("Effect disabled")
+                        RichText::new(t!("triggers.effect_disabled"))
                             .size(18.0)
                             .italics()
                             .color(c.text_dim()),
@@ -110,7 +115,7 @@ impl DS4UApp {
                 let mut e = cfg.end as i32;
                 let mut g = cfg.strength as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Start");
+                    ds_label(ui, t!("triggers.start"));
                     if ds_slider_int(ui, c, &mut s, 0..=9).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -118,7 +123,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "End");
+                    ds_label(ui, t!("triggers.end"));
                     if ds_slider_int(ui, c, &mut e, 0..=9).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -126,7 +131,7 @@ impl DS4UApp {
                     ds_value_text(ui, &e.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Strength");
+                    ds_label(ui, t!("triggers.strength"));
                     if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
                         cfg.strength = g as u8;
                         changed = true;
@@ -140,7 +145,7 @@ impl DS4UApp {
                 let mut e = cfg.end as i32;
                 let mut g = cfg.strength as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Pre-pull");
+                    ds_label(ui, t!("triggers.pre_pull"));
                     if ds_slider_int(ui, c, &mut s, 2..=7).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -148,7 +153,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Break");
+                    ds_label(ui, t!("triggers.break"));
                     if ds_slider_int(ui, c, &mut e, lo..=8).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -156,7 +161,7 @@ impl DS4UApp {
                     ds_value_text(ui, &e.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Strength");
+                    ds_label(ui, t!("triggers.strength"));
                     if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
                         cfg.strength = g as u8;
                         changed = true;
@@ -170,7 +175,7 @@ impl DS4UApp {
                 let mut e = cfg.end as i32;
                 let mut g = cfg.strength as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Start");
+                    ds_label(ui, t!("triggers.start"));
                     if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -178,7 +183,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Snap");
+                    ds_label(ui, t!("triggers.snap"));
                     if ds_slider_int(ui, c, &mut e, lo..=8).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -186,7 +191,7 @@ impl DS4UApp {
                     ds_value_text(ui, &e.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Force");
+                    ds_label(ui, t!("triggers.force"));
                     if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
                         cfg.strength = g as u8;
                         changed = true;
@@ -195,7 +200,7 @@ impl DS4UApp {
                 });
                 let mut sn = cfg.snap.unwrap_or(cfg.strength) as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Snap force");
+                    ds_label(ui, t!("triggers.snap_force"));
                     if ds_slider_int(ui, c, &mut sn, 1..=8).changed() {
                         cfg.snap = Some(sn as u8);
                         changed = true;
@@ -209,7 +214,7 @@ impl DS4UApp {
                 let mut e = cfg.end as i32;
                 let mut f = cfg.frequency as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Start");
+                    ds_label(ui, t!("triggers.start"));
                     if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -217,7 +222,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "End");
+                    ds_label(ui, t!("triggers.end"));
                     if ds_slider_int(ui, c, &mut e, lo..=9).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -233,7 +238,7 @@ impl DS4UApp {
                     .unwrap_or(ff as u8 + 1)
                     .clamp(ff as u8 + 1, 7) as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "First foot");
+                    ds_label(ui, t!("triggers.first_foot"));
                     if ds_slider_int(ui, c, &mut ff, 0..=6).changed() {
                         cfg.first_foot = Some(ff as u8);
                         changed = true;
@@ -241,7 +246,7 @@ impl DS4UApp {
                     ds_value_text(ui, &ff.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Second foot");
+                    ds_label(ui, t!("triggers.second_foot"));
                     if ds_slider_int(ui, c, &mut sf, (ff + 1)..=7).changed() {
                         cfg.second_foot = Some(sf as u8);
                         changed = true;
@@ -249,12 +254,12 @@ impl DS4UApp {
                     ds_value_text(ui, &sf.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Frequency");
+                    ds_label(ui, t!("triggers.frequency"));
                     if ds_slider_int(ui, c, &mut f, 1..=255).changed() {
                         cfg.frequency = f as u8;
                         changed = true;
                     }
-                    ds_value_text(ui, &format!("{} Hz", f));
+                    ds_value_text(ui, t!("triggers.freq_hz", freq = f));
                 });
             }
             TriggerMode::Machine => {
@@ -264,7 +269,7 @@ impl DS4UApp {
                 let mut g = cfg.strength as i32;
                 let mut f = cfg.frequency as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Start");
+                    ds_label(ui, t!("triggers.start"));
                     if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -272,7 +277,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "End");
+                    ds_label(ui, t!("triggers.end"));
                     if ds_slider_int(ui, c, &mut e, lo..=9).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -280,7 +285,7 @@ impl DS4UApp {
                     ds_value_text(ui, &e.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Amplitude");
+                    ds_label(ui, t!("triggers.amplitude"));
                     if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
                         cfg.strength = g as u8;
                         changed = true;
@@ -289,7 +294,7 @@ impl DS4UApp {
                 });
                 let mut gb = cfg.strength_b.unwrap_or(cfg.strength) as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Amplitude B");
+                    ds_label(ui, t!("triggers.amplitude_b"));
                     if ds_slider_int(ui, c, &mut gb, 1..=8).changed() {
                         cfg.strength_b = Some(gb as u8);
                         changed = true;
@@ -297,7 +302,7 @@ impl DS4UApp {
                     ds_value_text(ui, &gb.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Frequency");
+                    ds_label(ui, t!("triggers.frequency"));
                     if ds_slider_int(ui, c, &mut f, 1..=255).changed() {
                         cfg.frequency = f as u8;
                         changed = true;
@@ -306,12 +311,12 @@ impl DS4UApp {
                 });
                 let mut pe = cfg.period as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Period");
+                    ds_label(ui, t!("triggers.period"));
                     if ds_slider_int(ui, c, &mut pe, 0..=255).changed() {
                         cfg.period = pe as u8;
                         changed = true;
                     }
-                    ds_value_text(ui, &format!("{:.1} s", pe as f32 / 10.0));
+                    ds_value_text(ui, t!("triggers.per_s", per = (pe as f32 / 10.0) : {:.1}));
                 });
             }
             TriggerMode::Vibration => {
@@ -321,7 +326,7 @@ impl DS4UApp {
                 let mut g = cfg.strength as i32;
                 let mut f = cfg.frequency as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Start");
+                    ds_label(ui, t!("triggers.start"));
                     if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
                         cfg.start = s as u8;
                         changed = true;
@@ -329,7 +334,7 @@ impl DS4UApp {
                     ds_value_text(ui, &s.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "End");
+                    ds_label(ui, t!("triggers.end"));
                     if ds_slider_int(ui, c, &mut e, lo..=9).changed() {
                         cfg.end = e as u8;
                         changed = true;
@@ -337,7 +342,7 @@ impl DS4UApp {
                     ds_value_text(ui, &e.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Amplitude");
+                    ds_label(ui, t!("triggers.amplitude"));
                     if ds_slider_int(ui, c, &mut g, 1..=8).changed() {
                         cfg.strength = g as u8;
                         changed = true;
@@ -345,19 +350,19 @@ impl DS4UApp {
                     ds_value_text(ui, &g.to_string());
                 });
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Frequency");
+                    ds_label(ui, t!("triggers.frequency"));
                     if ds_slider_int(ui, c, &mut f, 1..=255).changed() {
                         cfg.frequency = f as u8;
                         changed = true;
                     }
-                    ds_value_text(ui, &format!("{} Hz", f));
+                    ds_value_text(ui, t!("triggers.freq_hz", freq = f));
                 });
             }
             TriggerMode::Custom => {
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Raw mode");
+                    ds_label(ui, t!("triggers.raw_mode"));
                     ui.horizontal_wrapped(|ui| {
-                        for (label, byte) in RAW_MODES {
+                        for (label, byte) in RAW_MODES.iter() {
                             let active = cfg.custom_mode == *byte;
                             if ds_pill_button(ui, c, label, active).clicked() && !active {
                                 cfg.custom_mode = *byte;
@@ -368,7 +373,7 @@ impl DS4UApp {
                 });
                 let mut mode_byte = cfg.custom_mode.min(0xFB) as i32;
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Mode byte");
+                    ds_label(ui, t!("triggers.mode_byte"));
                     if ds_slider_int(ui, c, &mut mode_byte, 0..=0xFB).changed() {
                         cfg.custom_mode = mode_byte as u8;
                         changed = true;
@@ -389,12 +394,12 @@ impl DS4UApp {
             }
         }
 
-        ds_section(ui, c, "Deadband");
+        ds_section(ui, c, t!("triggers.deadband"));
         let lo = cfg.deadband.release as i32 + 1;
         let mut rel = cfg.deadband.release as i32;
         let mut full = cfg.deadband.full_stroke as i32;
         ds_row(ui, |ui| {
-            ds_label(ui, "Release");
+            ds_label(ui, t!("triggers.release"));
             if ds_slider_int(ui, c, &mut rel, 0..=254).changed() {
                 cfg.deadband.release = rel as u8;
                 changed = true;
@@ -402,7 +407,7 @@ impl DS4UApp {
             ds_value_text(ui, &rel.to_string());
         });
         ds_row(ui, |ui| {
-            ds_label(ui, "Full");
+            ds_label(ui, t!("triggers.full"));
             if ds_slider_int(ui, c, &mut full, lo..=255).changed() {
                 cfg.deadband.full_stroke = full as u8;
                 changed = true;
@@ -435,8 +440,12 @@ impl DS4UApp {
                             vec2(col_w, 0.0),
                             egui::Layout::top_down(egui::Align::Min),
                             |ui| {
-                                left_changed =
-                                    Self::render_trigger_panel(ui, &c, "L2 — Left Trigger", &mut l);
+                                left_changed = Self::render_trigger_panel(
+                                    ui,
+                                    &c,
+                                    t!("triggers.l2_left_trigger"),
+                                    &mut l,
+                                );
                             },
                         )
                         .response
@@ -452,7 +461,7 @@ impl DS4UApp {
                                 right_changed = Self::render_trigger_panel(
                                     ui,
                                     &c,
-                                    "R2 — Right Trigger",
+                                    t!("triggers.r2_right_trigger"),
                                     &mut r,
                                 );
                             },
@@ -468,10 +477,10 @@ impl DS4UApp {
                     );
                 });
 
-                ds_section(ui, &c, "Actions");
+                ds_section(ui, &c, t!("triggers.actions"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Reset");
-                    if ds_pill_button(ui, &c, "Both triggers to Off", false).clicked() {
+                    ds_label(ui, t!("triggers.reset"));
+                    if ds_pill_button(ui, &c, t!("triggers.both_triggers_to_off"), false).clicked() {
                         self.triggers.left = TriggerConfig::default();
                         self.triggers.right = TriggerConfig::default();
                         self.apply_triggers();

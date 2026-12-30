@@ -84,11 +84,11 @@ pub fn accent_alpha(c: &ThemeColors, a: u8) -> Color32 {
     with_alpha(c.accent(), a)
 }
 
-pub fn ds_section(ui: &mut Ui, c: &ThemeColors, text: &str) {
+pub fn ds_section(ui: &mut Ui, c: &ThemeColors, text: impl Into<String>) {
     ui.add_space(9.0);
     ui.horizontal(|ui| {
         ui.add_space(ROW_PAD_X);
-        ds_panel_title(ui, c, text.to_uppercase());
+        ds_panel_title(ui, c, text.into().to_uppercase());
     });
     ui.add_space(3.0);
 }
@@ -185,7 +185,7 @@ fn push_gradient_line(out: &mut Vec<egui::Shape>, rect: Rect, color: Color32, pe
         ));
     }
 }
-pub fn ds_label(ui: &mut Ui, text: &str) {
+pub fn ds_label(ui: &mut Ui, text: impl Into<String>) {
     let col = with_alpha(text_of(ui), 204);
     ui.add_sized(
         vec2(LBL_WIDTH, ROW_HEIGHT),
@@ -272,7 +272,11 @@ pub fn ds_slider_inner(
     } else {
         (8.0, 180)
     };
-    p.circle_stroke(thumb, r + 0.5, Stroke::new(2.0_f32, accent_alpha(c, ring_a)));
+    p.circle_stroke(
+        thumb,
+        r + 0.5,
+        Stroke::new(2.0_f32, accent_alpha(c, ring_a)),
+    );
     p.circle_filled(thumb, r, with_alpha(c.text(), 238));
     if hit.focused {
         paint_focus_ring(ui, rect);
@@ -334,7 +338,7 @@ pub fn ds_toggle(ui: &mut Ui, c: &ThemeColors, on: &mut bool) -> Response {
     resp
 }
 
-pub fn ds_value_text(ui: &mut Ui, text: &str) {
+pub fn ds_value_text(ui: &mut Ui, text: impl Into<String>) {
     let col = text_of(ui);
     ui.add_space(14.0);
     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -345,7 +349,7 @@ pub fn ds_value_text(ui: &mut Ui, text: &str) {
     });
 }
 
-pub fn ds_value_text_lr(ui: &mut Ui, text: &str) {
+pub fn ds_value_text_lr(ui: &mut Ui, text: impl Into<String>) {
     let col = text_of(ui);
     ui.add_space(14.0);
     ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
@@ -373,11 +377,17 @@ pub fn ds_slider_int(
     r
 }
 
-pub fn ds_pill_button(ui: &mut Ui, c: &ThemeColors, label: &str, active: bool) -> DsClick {
+pub fn ds_pill_button(
+    ui: &mut Ui,
+    c: &ThemeColors,
+    label: impl Into<String>,
+    active: bool,
+) -> DsClick {
+    let label: String = label.into();
     let text_size = 14.0;
     let pad = vec2(14.0, 6.0);
     let galley = ui.painter().layout_no_wrap(
-        label.into(),
+        label.clone(),
         egui::FontId::proportional(text_size),
         c.text(),
     );
@@ -448,9 +458,9 @@ pub fn ds_swatch(ui: &mut Ui, color: Color32, active: bool) -> DsClick {
     }
 }
 
-pub fn ds_panel_title(ui: &mut Ui, c: &ThemeColors, text: String) {
+pub fn ds_panel_title(ui: &mut Ui, c: &ThemeColors, text: impl Into<String>) {
     ui.label(
-        RichText::new(text.to_uppercase())
+        RichText::new(text.into().to_uppercase())
             .size(15.0)
             .strong()
             .color(c.accent())

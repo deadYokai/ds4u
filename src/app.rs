@@ -1,4 +1,5 @@
 use hidapi::HidApi;
+use rust_i18n::t;
 use std::{
     collections::{HashMap, HashSet},
     sync::{self, Arc, Mutex, mpsc},
@@ -350,7 +351,7 @@ impl DS4UApp {
                 self.controller_product_id = Some(ds.product_id());
                 self.controller = Some(Arc::new(Mutex::new(ds)));
                 self.firmware.latest_version = None;
-                self.status_message = "Controller connected".to_string();
+                self.status_message = t!("app.controller_connected").to_string();
                 self.error_message.clear();
                 self.lightbar.enabled = true;
                 self.update_battery();
@@ -381,7 +382,7 @@ impl DS4UApp {
         let Some(id) = pick else {
             drop(c);
             self.ipc = Some(client);
-            self.status_message = "Attached to daemon (waiting for device)".into();
+            self.status_message = t!("app.attached_to_daemon_waiting_for").into();
             return;
         };
         if c.select_device(Some(&id)).is_err() {
@@ -403,7 +404,7 @@ impl DS4UApp {
 
         self.firmware.latest_version = None;
         self.ipc = Some(client);
-        self.status_message = "Controller connected (via daemon)".to_string();
+        self.status_message = t!("app.controller_connected_via_daemon").to_string();
         self.error_message.clear();
         self.lightbar.enabled = true;
 
@@ -461,7 +462,7 @@ impl DS4UApp {
         self.controller_is_bt = None;
         self.controller_product_id = None;
         self.controller_serial = None;
-        self.status_message = "Controller disconnected".to_string();
+        self.status_message = t!("app.controller_disconnected").to_string();
     }
 
     pub(crate) fn update_battery(&mut self) {
@@ -516,7 +517,7 @@ impl DS4UApp {
                 ProgressUpdate::Complete => {
                     self.firmware.updating = false;
                     self.firmware.last_flash_result = Some(Ok(()));
-                    self.status_message = "Firmware update completed".to_string();
+                    self.status_message = t!("app.firmware_update_completed").to_string();
                     self.firmware.progress = 100;
                     self.firmware.update_mode_flag = None;
                     self.daemon_manager
@@ -570,31 +571,33 @@ impl DS4UApp {
                 if let Some(ctrl) = self.controller.clone() {
                     self.stop_input_polling();
                     self.haptic_stream.start(ctrl, pattern, strength, speed);
-                    self.status_message = "Streaming raw haptics (Bluetooth)".to_string();
+                    self.status_message = t!("app.streaming_raw_haptics_bluetooth").to_string();
                 } else if let Some(ipc) = self.ipc.clone() {
                     match mlock(&ipc).set_raw_haptics(true) {
                         Ok(()) => {
                             self.daemon_raw_active = true;
                             self.status_message =
-                                "Streaming raw haptics (Bluetooth via daemon)".to_string();
+                                t!("app.streaming_raw_haptics_bluetooth_via").to_string();
                         }
-                        Err(e) => self.error_message = format!("Daemon haptics failed: {e}"),
+                        Err(e) => {
+                            self.error_message = t!("app.daemon_haptics_failed_e", e = e).into()
+                        }
                     }
                 } else {
-                    self.error_message = "No controller connected".to_string();
+                    self.error_message = t!("app.no_controller_connected").to_string();
                 }
             }
             Some(false) => {
                 let Some(card) = crate::usb_haptics::find_dualsense_card() else {
                     self.error_message =
-                        "Couldn't find the controller's USB audio device".to_string();
+                        t!("app.couldn_t_find_the_controller").to_string();
                     return;
                 };
                 let _ = self.usb_haptic_stream.start(card, pattern, strength, speed);
-                self.status_message = "Streaming raw haptics (USB)".to_string();
+                self.status_message = t!("app.streaming_raw_haptics_usb").to_string();
             }
             None => {
-                self.error_message = "No controller connected".to_string();
+                self.error_message = t!("app.no_controller_connected").to_string();
             }
         }
     }
@@ -608,7 +611,7 @@ impl DS4UApp {
             }
             self.daemon_raw_active = false;
         }
-        self.status_message = "Raw haptics stopped".to_string();
+        self.status_message = t!("app.raw_haptics_stopped").to_string();
     }
 
     pub(crate) fn update_raw_haptics(&mut self) {
@@ -641,7 +644,7 @@ impl DS4UApp {
                 true
             }
             Err(e) => {
-                self.error_message = format!("Cannot open device for flash update: {}", e);
+                self.error_message = t!("app.cannot_open_device_for_flash", e = e).into();
                 self.daemon_manager
                     .set_update_in_progress(self.selected_device.as_deref(), false);
                 false
@@ -959,10 +962,9 @@ impl DS4UApp {
                 let _ = tx.send(ProgressUpdate::LatestVersion(ver));
             }
             Err(e) => {
-                let _ = tx.send(ProgressUpdate::Error(format!(
-                    "Version check failed: {}",
-                    e
-                )));
+                let _ = tx.send(ProgressUpdate::Error(
+                    t!("app.version_check_failed_e", e = e).to_string(),
+                ));
             }
         });
     }
@@ -973,20 +975,26 @@ impl DS4UApp {
         } else if let Some(ref ctrl) = self.controller {
             mlock(ctrl).get_firmware_info()
         } else {
-            self.error_message = "No controller available".into();
+            self.error_message = t!("app.no_controller_available").into();
             return;
         };
 
         match result {
             Ok((ver, date, time)) => {
                 self.firmware.current_version = Some(ver);
-                self.status_message = format!("Firmware: 0x{:04X}  ({} {})", ver, date, time);
+                self.status_message = t!(
+                    "app.firmware_ver_date_time",
+                    ver = format!("0x{:04X}", ver),
+                    date = date,
+                    time = time
+                )
+                .to_string();
                 self.firmware.build_date = Some(date);
                 self.firmware.build_time = Some(time);
                 self.error_message.clear();
             }
             Err(e) => {
-                self.error_message = format!("Failed to read firmware: {}", e);
+                self.error_message = t!("app.failed_to_read_firmware_e", e = e).to_string();
             }
         }
     }
@@ -1007,7 +1015,7 @@ impl DS4UApp {
         self.firmware.updating = true;
         self.firmware.progress = 0;
         self.firmware.last_flash_result = None;
-        self.firmware.status = "Downloading latest firmware...".to_string();
+        self.firmware.status = t!("app.downloading_latest_firmware").to_string();
 
         let handle = thread::spawn(move || {
             {
@@ -1032,7 +1040,7 @@ impl DS4UApp {
 
             ctrl.set_update_mode(false);
 
-            let _ = tx.send(ProgressUpdate::Status("Flashing...".to_string()));
+            let _ = tx.send(ProgressUpdate::Status(t!("app.flashing").to_string()));
             let tx_flash = tx.clone();
             let result = ctrl.update_firmware(&fw_data, move |p| {
                 let _ = tx_flash.send(ProgressUpdate::Progress(50 + p / 2));
@@ -1054,8 +1062,8 @@ impl DS4UApp {
 
     pub(crate) fn flash_file(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title("Select firmware file")
-            .add_filter("Firmware binary", &["bin"])
+            .set_title(t!("app.select_firmware_file"))
+            .add_filter(t!("app.firmware_binary"), &["bin"])
             .pick_file()
         else {
             return;
@@ -1065,7 +1073,7 @@ impl DS4UApp {
         let fw_data = match std::fs::read(&path) {
             Ok(d) => d,
             Err(e) => {
-                self.error_message = format!("Failed to read file: {}", e);
+                self.error_message = t!("app.failed_to_read_file_errmsg", errmsg = e).to_string();
                 return;
             }
         };
@@ -1083,7 +1091,7 @@ impl DS4UApp {
         self.firmware.updating = true;
         self.firmware.progress = 0;
         self.firmware.last_flash_result = None;
-        self.firmware.status = "Flasing from file...".to_string();
+        self.firmware.status = t!("app.flasing_from_file").to_string();
 
         let handle = thread::spawn(move || {
             {
@@ -1157,7 +1165,7 @@ impl DS4UApp {
             return false;
         }
         if self.profile_manager.profile_exists(name) {
-            self.error_message = format!("Profile '{}' already exists", name);
+            self.error_message = t!("app.profile_name_already_exists", name = name).to_string();
             return false;
         }
 
@@ -1219,7 +1227,7 @@ impl DS4UApp {
 
     pub(crate) fn start_daemon_process(&mut self) {
         if self.daemon_alive() {
-            self.status_message = "Daemon already running".into();
+            self.status_message = t!("app.daemon_already_running").into();
             return;
         }
         let exe = match std::env::current_exe() {
@@ -1237,13 +1245,14 @@ impl DS4UApp {
             .spawn()
         {
             Ok(_) => {
-                self.status_message = "Daemon starting...".into();
+                self.status_message = t!("app.daemon_starting").into();
                 self.error_message.clear();
                 std::thread::sleep(Duration::from_millis(250));
                 self.refresh_daemon_state();
             }
             Err(e) => {
-                self.error_message = format!("Failed to start daemon: {}", e);
+                self.error_message =
+                    t!("app.failed_to_start_daemon_errmsg", errmsg = e).to_string();
             }
         }
     }
@@ -1253,7 +1262,7 @@ impl DS4UApp {
         let mut client = match IpcClient::try_connect(&addr) {
             Some(c) => c,
             None => {
-                self.error_message = "Daemon is not running".into();
+                self.error_message = t!("app.daemon_is_not_running").into();
                 self.daemon_alive_cached = false;
                 return;
             }
@@ -1264,11 +1273,11 @@ impl DS4UApp {
         }
         match client.shutdown() {
             Ok(_) => {
-                self.status_message = "Daemon stopped".into();
+                self.status_message = t!("app.daemon_stopped").into();
                 self.error_message.clear();
             }
             Err(e) => {
-                self.error_message = format!("Shutdown failed: {}", e);
+                self.error_message = t!("app.shutdown_failed_errmsg", errmsg = e).to_string();
             }
         }
         self.daemon_alive_cached = false;
@@ -1280,7 +1289,7 @@ impl DS4UApp {
         let client = match IpcClient::try_connect(&addr) {
             Some(c) => Arc::new(Mutex::new(c)),
             None => {
-                self.error_message = "Daemon is not running".into();
+                self.error_message = t!("app.daemon_is_not_running").into();
                 return;
             }
         };
@@ -1295,7 +1304,7 @@ impl DS4UApp {
             self.connect_via_daemon(client);
         } else {
             self.ipc = Some(client);
-            self.status_message = "Attached to daemon (waiting for device)".into();
+            self.status_message = t!("app.attached_to_daemon_waiting_for").into();
             self.error_message.clear();
         }
     }
@@ -1306,6 +1315,6 @@ impl DS4UApp {
         }
         self.stop_input_polling();
         self.disconnect_controller();
-        self.status_message = "Detached from daemon".into();
+        self.status_message = t!("app.detached_from_daemon").into();
     }
 }

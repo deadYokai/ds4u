@@ -1,4 +1,5 @@
 use egui::{Color32, RichText, Sense, Stroke, Ui, pos2, vec2};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::motion::{GyroActivation, GyroAimTarget};
@@ -102,10 +103,10 @@ impl DS4UApp {
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                ds_section(ui, &c, "Motion Sensor");
+                ds_section(ui, &c, t!("gyroscope.motion_sensor"));
 
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Gyroscope");
+                    ds_label(ui, t!("gyroscope.gyroscope"));
                     if ds_toggle(ui, &c, &mut self.gyro.processor.enabled).changed() {
                         changed = true;
                     }
@@ -113,7 +114,7 @@ impl DS4UApp {
 
                 if self.gyro.processor.enabled {
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Sensitivity");
+                        ds_label(ui, t!("gyroscope.sensitivity"));
                         if ds_slider(ui, &c, &mut self.gyro.processor.sensitivity, 0.0..=4.0)
                             .changed()
                         {
@@ -123,7 +124,7 @@ impl DS4UApp {
                     });
 
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Smoothing");
+                        ds_label(ui, t!("gyroscope.smoothing"));
                         if ds_slider(ui, &c, &mut self.gyro.processor.smoothing, 0.0..=0.95)
                             .changed()
                         {
@@ -132,25 +133,25 @@ impl DS4UApp {
                         ds_value_pct(ui, (self.gyro.processor.smoothing / 0.95) * 100.0);
                     });
 
-                    ds_section(ui, &c, "Gyro Aiming");
+                    ds_section(ui, &c, t!("gyroscope.gyro_aiming"));
                     ui.horizontal(|ui| {
                         ui.add_space(ROW_PAD_X);
                         ui.label(
-                            RichText::new(
-                                "Needs the ds4u daemon (virtual devices via /dev/uinput)",
-                            )
+                            RichText::new(t!(
+                                "gyroscope.needs_the_ds4u_daemon_virtual"
+                            ))
                             .size(13.0)
                             .italics()
                             .color(c.text_dim()),
                         );
                     });
                     ds_row(ui, |ui| {
-                        ds_label(ui, "Output");
+                        ds_label(ui, t!("gyroscope.output"));
                         ui.horizontal_wrapped(|ui| {
                             for (t, label) in [
-                                (GyroAimTarget::Off, "Off"),
-                                (GyroAimTarget::RightStick, "Right stick"),
-                                (GyroAimTarget::Mouse, "Mouse"),
+                                (GyroAimTarget::Off, t!("gyroscope.off")),
+                                (GyroAimTarget::RightStick, t!("gyroscope.right_stick")),
+                                (GyroAimTarget::Mouse, t!("gyroscope.mouse")),
                             ] {
                                 let active = self.gyro.processor.aim.target == t;
                                 if ds_pill_button(ui, &c, label, active).clicked() && !active {
@@ -163,14 +164,14 @@ impl DS4UApp {
 
                     if self.gyro.processor.aim.target != GyroAimTarget::Off {
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Active");
+                            ds_label(ui, t!("gyroscope.active"));
                             ui.horizontal_wrapped(|ui| {
                                 for (a, label) in [
-                                    (GyroActivation::Always, "Always"),
-                                    (GyroActivation::HoldL1, "Hold L1"),
-                                    (GyroActivation::HoldR1, "Hold R1"),
-                                    (GyroActivation::HoldL2, "Hold L2"),
-                                    (GyroActivation::HoldR2, "Hold R2"),
+                                    (GyroActivation::Always, t!("gyroscope.always")),
+                                    (GyroActivation::HoldL1, t!("gyroscope.hold_l1")),
+                                    (GyroActivation::HoldR1, t!("gyroscope.hold_r1")),
+                                    (GyroActivation::HoldL2, t!("gyroscope.hold_l2")),
+                                    (GyroActivation::HoldR2, t!("gyroscope.hold_r2")),
                                 ] {
                                     let active = self.gyro.processor.aim.activation == a;
                                     if ds_pill_button(ui, &c, label, active).clicked() && !active {
@@ -182,7 +183,7 @@ impl DS4UApp {
                         });
 
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Horizontal speed");
+                            ds_label(ui, t!("gyroscope.horizontal_speed"));
                             if ds_slider(
                                 ui,
                                 &c,
@@ -197,7 +198,7 @@ impl DS4UApp {
                         });
 
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Vertical speed");
+                            ds_label(ui, t!("gyroscope.vertical_speed"));
                             if ds_slider(
                                 ui,
                                 &c,
@@ -212,16 +213,16 @@ impl DS4UApp {
                         });
 
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Deadzone");
+                            ds_label(ui, t!("gyroscope.deadzone"));
                             if ds_slider(ui, &c, &mut self.gyro.processor.aim.deadzone, 0.0..=5.0)
                                 .changed()
                             {
                                 aim_changed = true;
                             }
                             ui.label(
-                                RichText::new(format!(
-                                    "{:.1}°/s",
-                                    self.gyro.processor.aim.deadzone
+                                RichText::new(t!(
+                                    "gyroscope.deadzone_s",
+                                    deadzone = self.gyro.processor.aim.deadzone : {:.1}
                                 ))
                                 .size(12.0)
                                 .color(c.text_dim()),
@@ -229,21 +230,21 @@ impl DS4UApp {
                         });
 
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Invert horizontal");
+                            ds_label(ui, t!("gyroscope.invert_horizontal"));
                             if ds_toggle(ui, &c, &mut self.gyro.processor.aim.invert_x).changed() {
                                 aim_changed = true;
                             }
                         });
 
                         ds_row(ui, |ui| {
-                            ds_label(ui, "Invert vertical");
+                            ds_label(ui, t!("gyroscope.invert_vertical"));
                             if ds_toggle(ui, &c, &mut self.gyro.processor.aim.invert_y).changed() {
                                 aim_changed = true;
                             }
                         });
                     }
 
-                    ds_section(ui, &c, "Live Readout");
+                    ds_section(ui, &c, t!("gyroscope.live_readout"));
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
                         ui.add_space(ROW_PAD_X);
@@ -253,7 +254,7 @@ impl DS4UApp {
                             }
                             None => {
                                 ui.label(
-                                    RichText::new("Waiting for input…")
+                                    RichText::new(t!("gyroscope.waiting_for_input"))
                                         .size(18.0)
                                         .color(c.warning()),
                                 );

@@ -1,4 +1,5 @@
 use egui::{RichText, Ui};
+use rust_i18n::t;
 
 use crate::app::DS4UApp;
 use crate::inputs::Button;
@@ -87,14 +88,16 @@ const SYSTEM: &[Button] = &[
     Button::Mute,
 ];
 
-const GROUPS: &[(&str, &[Button])] = &[
-    ("Face Buttons", FACE),
-    ("Shoulders & Triggers", SHOULDERS),
-    ("Stick Clicks", STICK_CLICKS),
-    ("D-Pad", DPAD),
-    ("System", SYSTEM),
-    ("Edge back paddles & Fn", EDGE),
-];
+static GROUPS: std::sync::LazyLock<Vec<(String, &[Button])>> = std::sync::LazyLock::new(|| {
+    vec![
+        (t!("buttons.face_buttons").to_string(), FACE),
+        (t!("buttons.shoulders_triggers").to_string(), SHOULDERS),
+        (t!("buttons.stick_clicks").to_string(), STICK_CLICKS),
+        (t!("buttons.d_pad").to_string(), DPAD),
+        (t!("buttons.system").to_string(), SYSTEM),
+        (t!("buttons.edge_back_paddles_fn").to_string(), EDGE),
+    ]
+});
 
 impl DS4UApp {
     fn remap_combo(ui: &mut Ui, id_source: String, current: &mut Button) -> bool {
@@ -125,17 +128,16 @@ impl DS4UApp {
                 ui.horizontal(|ui| {
                     ui.add_space(crate::ui::widgets::ROW_PAD_X);
                     ui.label(
-                        RichText::new(
-                            "Remap any physical button to act as another, or disable it entirely. \
-                             A disabled button is dropped before any remap is applied.",
-                        )
+                        RichText::new(t!(
+                            "buttons.remap_any_physical_button_to"
+                        ))
                         .size(13.0)
                         .italics()
                         .color(c.text_dim()),
                     );
                 });
 
-                for (title, group) in GROUPS {
+                for (title, group) in GROUPS.iter() {
                     ds_section(ui, &c, title);
                     for btn in *group {
                         let mut target = self
@@ -179,10 +181,11 @@ impl DS4UApp {
                     }
                 }
 
-                ds_section(ui, &c, "Actions");
+                ds_section(ui, &c, t!("buttons.actions"));
                 ds_row(ui, |ui| {
-                    ds_label(ui, "Reset");
-                    if ds_pill_button(ui, &c, "Clear all remaps and disables", false).clicked() {
+                    ds_label(ui, t!("buttons.reset"));
+                    if ds_pill_button(ui, &c, t!("buttons.clear_all_remaps_and_disables"), false).clicked()
+                    {
                         self.button_remap.clear();
                         self.disabled_buttons.clear();
                         changed = true;

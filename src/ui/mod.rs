@@ -2,6 +2,7 @@ use eframe::App;
 use egui::{
     CentralPanel, Color32, Image, Margin, Panel, RichText, Ui, containers::Frame, include_image,
 };
+use rust_i18n::t;
 use std::time::{Duration, Instant};
 
 use crate::app::DS4UApp;
@@ -58,7 +59,7 @@ impl DS4UApp {
             ui.add(controller_pic);
 
             ui.label(
-                RichText::new("Connect your DualSense Controller")
+                RichText::new(t!("ui.connect_your_dualsense_controller").to_string())
                     .size(32.0)
                     .color(c.text()),
             );
@@ -66,7 +67,7 @@ impl DS4UApp {
             ui.add_space(20.0);
 
             ui.label(
-                RichText::new("Connect via USB cable or Bluetooth")
+                RichText::new(t!("ui.connect_via_usb_cable_or").to_string())
                     .size(16.0)
                     .color(c.text_dim()),
             );
@@ -81,7 +82,7 @@ impl DS4UApp {
                 ui.add(spinner);
 
                 ui.label(
-                    RichText::new("Searching for controllers...")
+                    RichText::new(t!("ui.searching_for_controllers").to_string())
                         .size(14.0)
                         .color(c.accent()),
                 );
