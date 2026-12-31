@@ -12,12 +12,24 @@ use std::{
 use hidapi::HidApi;
 
 use crate::{
-    automation::{self, PowerEvent, PowerMonitor, SettingsCache, ShortcutAction, ShortcutTracker}, common::{HapticPattern, LightbarEffect, TouchpadMode}, dualsense::{
+    automation::{self, PowerEvent, PowerMonitor, SettingsCache, ShortcutAction, ShortcutTracker},
+    common::{HapticPattern, LightbarEffect, TouchpadMode},
+    dualsense::{
         self, DeviceDesc, DeviceInfo, DualSense, HAPTICS_PACKET_FRAMES, HAPTICS_SAMPLE_RATE,
-    }, haptics_stream::generate_packet, input_grab::InputGrab, inputs::ControllerState, ipc::{
+    },
+    haptics_stream::generate_packet,
+    input_grab::InputGrab,
+    inputs::ControllerState,
+    ipc::{
         DaemonCommand, DaemonResponse, DaemonStream, IpcClient, addr_display, bind_daemon,
         cleanup_endpoint, daemon_endpoint,
-    }, motion::Motion, profiles::ProfileManager, settings::{SettingsManager, VirtualBackend}, transform::{GyroProcessor, InputTransform}, util::{mlock, rlock, wait_cv, wlock}, virtual_gamepad::{PadOutput, RealFeatures, VirtualDualSense, VirtualGamepad, VirtualPad},
+    },
+    motion::Motion,
+    profiles::ProfileManager,
+    settings::{SettingsManager, VirtualBackend},
+    transform::{GyroProcessor, InputTransform},
+    util::{mlock, rlock, wait_cv, wlock},
+    virtual_gamepad::{PadOutput, RealFeatures, VirtualDualSense, VirtualGamepad, VirtualPad},
 };
 
 const TAG: &str = "[ds4u daemon]";
@@ -42,13 +54,23 @@ impl DaemonManager {
         IpcClient::try_connect(&addr).map(|c| Arc::new(Mutex::new(c)))
     }
 
-    pub fn client(&self) -> Option<Arc<Mutex<IpcClient>>> {
+    pub fn client(&mut self) -> Option<Arc<Mutex<IpcClient>>> {
+        let alive = self.client.as_ref().is_some_and(|c| {
+            matches!(
+                mlock(c).request(DaemonCommand::Ping),
+                Ok(DaemonResponse::Pong)
+            )
+        });
+        if !alive {
+            self.client =
+                IpcClient::try_connect(&daemon_endpoint()).map(|c| Arc::new(Mutex::new(c)));
+        }
         self.client.clone()
     }
 
     pub fn set_update_in_progress(&mut self, device: Option<&str>, active: bool) {
-        if let Some(ref arc) = self.client {
-            let mut c = mlock(arc);
+        if let Some(arc) = self.client() {
+            let mut c = mlock(&arc);
             if let Some(id) = device {
                 let _ = c.select_device(Some(id));
             }
@@ -344,11 +366,22 @@ fn automation_loop(state: Arc<DaemonState>) {
 
 pub fn run_daemon() {
     let addr = daemon_endpoint();
-
+    if IpcClient::try_connect(&addr).is_some() {
+        eprintln!("{TAG} already running on {}", addr_display(&addr));
+        return;
+    }
     cleanup_endpoint(&addr);
-
-    let listener = bind_daemon(&addr)
-        .unwrap_or_else(|e| panic!("{} cannot bind {}: {}", TAG, addr_display(&addr), e));
+    let listener = match bind_daemon(&addr) {
+        Ok(l) => l,
+        Err(e) => {
+            eprintln!("{TAG} cannot bind {}: {e}", addr_display(&addr));
+            std::process::exit(1);
+        }
+    };
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(&addr, std::fs::Permissions::from_mode(0o600));
+    }
 
     println!("{} listening on {}", TAG, addr_display(&addr));
 
@@ -816,6 +849,15 @@ fn handle_client(stream: DaemonStream, state: Arc<DaemonState>) {
             }
 
             DaemonCommand::SwitchProfile { name } => {
+                if !ProfileManager::new().profile_exists(&name) {
+                    send(
+                        &mut writer,
+                        DaemonResponse::Error {
+                            message: format!("Profile '{name}' not found"),
+                        },
+                    );
+                    continue;
+                }
                 let sm = SettingsManager::new();
                 let mut settings = sm.load();
                 match slot {
@@ -844,8 +886,9 @@ fn handle_client(stream: DaemonStream, state: Arc<DaemonState>) {
                 } else {
                     name
                 };
-                apply_profile_to_state(&slot, &name);
-                push_triggers_to_device(&slot);
+                let loaded = apply_profile_to_state(&slot, &name);
+                wlock(&slot.inner).active_profile_name = loaded;
+                push_profile_to_device(&slot);
                 println!("{} {}: reloaded profile '{}'", TAG, slot.id, name);
                 send(&mut writer, DaemonResponse::Ok);
             }
@@ -992,8 +1035,14 @@ fn handle_client(stream: DaemonStream, state: Arc<DaemonState>) {
                 match dev.as_mut() {
                     None => send(&mut writer, DaemonResponse::NoDevice),
                     Some(ds) => {
-                        let resp = dispatch(ds, cmd, &transform);
+                        let mut fatal = false;
+                        let resp = dispatch(ds, cmd, &transform, &mut fatal);
                         send(&mut writer, resp);
+                        if fatal {
+                            println!("{} {}: device error - dropping handle", TAG, slot.id);
+                            *dev = None;
+                            signal_hotplug(&state);
+                        }
                     }
                 }
             }
@@ -1058,10 +1107,10 @@ fn handle_client(stream: DaemonStream, state: Arc<DaemonState>) {
                         send(&mut writer, DaemonResponse::NoDevice);
                     }
                     Some(ds) => {
-                        let resp = dispatch(ds, cmd, &transform);
-                        let failed = matches!(&resp, DaemonResponse::Error { .. });
+                        let mut fatal = false;
+                        let resp = dispatch(ds, cmd, &transform, &mut fatal);
                         send(&mut writer, resp);
-                        if failed {
+                        if fatal {
                             println!("{} {}: device error - dropping handle", TAG, slot.id);
                             *dev = None;
                             signal_hotplug(&state);
@@ -1231,14 +1280,24 @@ fn raw_haptic_loop(state: Arc<DaemonState>) {
     }
 }
 
-fn dispatch(ds: &mut DualSense, cmd: DaemonCommand, transform: &InputTransform) -> DaemonResponse {
+fn dispatch(
+    ds: &mut DualSense,
+    cmd: DaemonCommand,
+    transform: &InputTransform,
+    fatal: &mut bool,
+) -> DaemonResponse {
     macro_rules! ok_or_err {
         ($e:expr) => {
             match $e {
                 Ok(_) => DaemonResponse::Ok,
-                Err(e) => DaemonResponse::Error {
-                    message: e.to_string(),
-                },
+                Err(e) => {
+                    if e.downcast_ref::<hidapi::HidError>().is_some() {
+                        *fatal = true;
+                    }
+                    DaemonResponse::Error {
+                        message: e.to_string(),
+                    }
+                }
             }
         };
     }

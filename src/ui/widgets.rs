@@ -95,14 +95,7 @@ pub fn ds_section(ui: &mut Ui, c: &ThemeColors, text: impl Into<String>) {
 
 #[inline]
 pub fn hovered_alpha(c: &ThemeColors, a: u8) -> Color32 {
-    with_alpha(
-        Color32::from_rgb(
-            c.widget_hovered[0],
-            c.widget_hovered[1],
-            c.widget_hovered[2],
-        ),
-        a,
-    )
+    with_alpha(c.widget_hovered(), a)
 }
 
 #[inline]

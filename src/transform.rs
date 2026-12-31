@@ -21,6 +21,10 @@ impl Default for TriggerDeadband {
     }
 }
 
+fn one() -> f32 {
+    1.0
+}
+
 #[derive(Clone, Serialize, Deserialize)]
 pub struct InputTransform {
     pub left_curve: SensitivityCurve,
@@ -29,9 +33,9 @@ pub struct InputTransform {
     pub left_deadzone: f32,
     #[serde(default)]
     pub right_deadzone: f32,
-    #[serde(default)]
+    #[serde(default = "one")]
     pub left_outer_deadzone: f32,
-    #[serde(default)]
+    #[serde(default = "one")]
     pub right_outer_deadzone: f32,
     #[serde(default)]
     pub left_invert_x: bool,
@@ -257,7 +261,7 @@ fn apply_stick(
         return;
     }
 
-    let outer = outer_deadzone.clamp(deadzone + f32::EPSILON, 1.0);
+    let outer = outer_deadzone.max(deadzone + f32::EPSILON).min(1.0);
 
     if magnitude >= outer {
         let factor = 1.0 / magnitude;
@@ -317,30 +321,16 @@ fn dirs_to_dpad(d: [bool; 4]) -> u8 {
 }
 
 fn encode_button(btn: &Button, out: &mut u32, dirs: &mut [bool; 4]) {
+    if let Some(mask) = btn.to_bitmask() {
+        *out |= mask;
+        return;
+    }
     match btn {
-        Button::Square => *out |= BTN_SQUARE,
-        Button::Cross => *out |= BTN_CROSS,
-        Button::Circle => *out |= BTN_CIRCLE,
-        Button::Triangle => *out |= BTN_TRIANGLE,
-        Button::L1 => *out |= BTN_L1,
-        Button::R1 => *out |= BTN_R1,
-        Button::L2 => *out |= BTN_L2,
-        Button::R2 => *out |= BTN_R2,
-        Button::Create => *out |= BTN_CREATE,
-        Button::Options => *out |= BTN_OPTIONS,
-        Button::L3 => *out |= BTN_L3,
-        Button::R3 => *out |= BTN_R3,
-        Button::PS => *out |= BTN_PS,
-        Button::Touchpad => *out |= BTN_TOUCHPAD,
-        Button::Mute => *out |= BTN_MUTE,
-        Button::LeftPaddle => *out |= BTN_LPADDLE,
-        Button::RightPaddle => *out |= BTN_RPADDLE,
-        Button::FnLeft => *out |= BTN_FN_L,
-        Button::FnRight => *out |= BTN_FN_R,
         Button::DPadUp => dirs[0] = true,
         Button::DPadRight => dirs[1] = true,
         Button::DPadDown => dirs[2] = true,
         Button::DPadLeft => dirs[3] = true,
+        _ => {}
     }
 }
 

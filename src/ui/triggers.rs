@@ -176,7 +176,7 @@ impl DS4UApp {
                 let mut g = cfg.strength as i32;
                 ds_row(ui, |ui| {
                     ds_label(ui, t!("triggers.start"));
-                    if ds_slider_int(ui, c, &mut s, 0..=8).changed() {
+                    if ds_slider_int(ui, c, &mut s, 0..=7).changed() {
                         cfg.start = s as u8;
                         changed = true;
                     }
@@ -480,7 +480,8 @@ impl DS4UApp {
                 ds_section(ui, &c, t!("triggers.actions"));
                 ds_row(ui, |ui| {
                     ds_label(ui, t!("triggers.reset"));
-                    if ds_pill_button(ui, &c, t!("triggers.both_triggers_to_off"), false).clicked() {
+                    if ds_pill_button(ui, &c, t!("triggers.both_triggers_to_off"), false).clicked()
+                    {
                         self.triggers.left = TriggerConfig::default();
                         self.triggers.right = TriggerConfig::default();
                         self.apply_triggers();

@@ -27,3 +27,9 @@ pub fn wait_cv<'a, T>(
         Err(e) => (e.into_inner().0, false),
     }
 }
+
+pub fn write_atomic(path: &std::path::Path, data: &[u8]) -> std::io::Result<()> {
+    let tmp = path.with_extension("tmp");
+    std::fs::write(&tmp, data)?;
+    std::fs::rename(tmp, path)
+}

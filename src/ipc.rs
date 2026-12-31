@@ -199,6 +199,7 @@ pub enum DaemonResponse {
 pub struct IpcClient {
     reader: BufReader<DaemonStream>,
     writer: DaemonStream,
+    broken: bool,
 }
 
 impl IpcClient {
@@ -206,10 +207,11 @@ impl IpcClient {
         let stream = transport::connect(addr)?;
         transport::set_timeout(&stream, Duration::from_secs(5))?;
         let writer = stream.try_clone()?;
-
+        stream.set_write_timeout(Some(Duration::from_secs(5)))?;
         Ok(Self {
             reader: BufReader::new(stream),
             writer,
+            broken: false,
         })
     }
 
@@ -255,8 +257,14 @@ impl IpcClient {
     }
 
     pub fn request(&mut self, cmd: DaemonCommand) -> Result<DaemonResponse> {
-        self.send(cmd)?;
-        self.recv()
+        if self.broken {
+            bail!("daemon connection lost");
+        }
+        let r = self.send(cmd).and_then(|_| self.recv());
+        if r.is_err() {
+            self.broken = true;
+        }
+        r
     }
 
     pub fn get_battery(&mut self) -> Result<BatteryInfo> {
@@ -300,14 +308,20 @@ impl IpcClient {
         }
     }
 
+    fn expect_ok(&mut self, cmd: DaemonCommand) -> Result<()> {
+        match self.request(cmd)? {
+            DaemonResponse::Error { message } => bail!("{message}"),
+            DaemonResponse::NoDevice => bail!("no device"),
+            _ => Ok(()),
+        }
+    }
     pub fn set_lightbar(&mut self, r: u8, g: u8, b: u8, brightness: u8) -> Result<()> {
-        self.request(DaemonCommand::SetLightbar {
+        self.expect_ok(DaemonCommand::SetLightbar {
             r,
             g,
             b,
             brightness,
         })
-        .map(|_| ())
     }
 
     pub fn set_player_leds(&mut self, leds: u8) -> Result<()> {
@@ -342,6 +356,7 @@ impl IpcClient {
         }
     }
 
+    #[allow(dead_code)]
     pub fn set_trigger_effect(
         &mut self,
         right: bool,

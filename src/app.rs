@@ -24,6 +24,13 @@ use crate::{
     util::mlock,
 };
 
+struct UpdateModeGuard(Arc<std::sync::atomic::AtomicBool>);
+impl Drop for UpdateModeGuard {
+    fn drop(&mut self) {
+        self.0.store(false, sync::atomic::Ordering::SeqCst);
+    }
+}
+
 pub(crate) struct DS4UApp {
     pub(crate) settings: Settings,
     pub(crate) settings_manager: SettingsManager,
@@ -87,6 +94,7 @@ pub(crate) struct DS4UApp {
     haptic_stream: crate::haptics_stream::HapticStream,
     usb_haptic_stream: crate::usb_haptics::UsbHapticStream,
     daemon_raw_active: bool,
+    battery_failures: u8,
 }
 
 impl DS4UApp {
@@ -212,6 +220,8 @@ impl DS4UApp {
             haptic_stream: crate::haptics_stream::HapticStream::new(),
             usb_haptic_stream: crate::usb_haptics::UsbHapticStream::new(),
             daemon_raw_active: false,
+
+            battery_failures: 0,
         };
 
         app.check_for_controller();
@@ -472,29 +482,30 @@ impl DS4UApp {
             return;
         }
 
-        if let Some(ref ipc) = self.ipc.clone() {
-            match mlock(ipc).get_battery() {
-                Ok(info) => self.battery_info = Some(info),
-                Err(_) => {
+        let result = if let Some(ipc) = self.ipc.clone() {
+            mlock(&ipc).get_battery()
+        } else if let Some(controller) = &self.controller {
+            let Ok(mut ctrl) = controller.try_lock() else {
+                return;
+            };
+            ctrl.get_battery()
+        } else {
+            return;
+        };
+
+        match result {
+            Ok(info) => {
+                self.battery_failures = 0;
+                self.battery_info = Some(info);
+            }
+            Err(_) => {
+                self.battery_failures += 1;
+                if self.battery_failures >= 3 {
+                    self.battery_failures = 0;
                     self.stop_input_polling();
                     self.disconnect_controller();
                 }
             }
-            return;
-        }
-
-        let Some(controller) = &self.controller else {
-            return;
-        };
-        let Ok(mut ctrl) = controller.try_lock() else {
-            return;
-        };
-
-        if let Ok(info) = ctrl.get_battery() {
-            self.battery_info = Some(info);
-        } else {
-            drop(ctrl);
-            self.disconnect_controller();
         }
     }
 
@@ -589,8 +600,7 @@ impl DS4UApp {
             }
             Some(false) => {
                 let Some(card) = crate::usb_haptics::find_dualsense_card() else {
-                    self.error_message =
-                        t!("app.couldn_t_find_the_controller").to_string();
+                    self.error_message = t!("app.couldn_t_find_the_controller").to_string();
                     return;
                 };
                 let _ = self.usb_haptic_stream.start(card, pattern, strength, speed);
@@ -735,6 +745,14 @@ impl DS4UApp {
     }
 
     pub(crate) fn apply_triggers(&mut self) {
+        let both_off = matches!(self.triggers.left.mode, TriggerMode::Off)
+            && matches!(self.triggers.right.mode, TriggerMode::Off);
+        if both_off {
+            if let Some(be) = self.backend() {
+                be.set_trigger_off();
+            }
+            return;
+        }
         let to_eff = |cfg: &TriggerConfig| {
             if matches!(cfg.mode, TriggerMode::Off) {
                 None
@@ -956,9 +974,8 @@ impl DS4UApp {
 
         self.firmware.checking_latest = true;
         self.firmware.progress_rx = Some(rx);
-        thread::spawn(move || match downloader.get_latest_version() {
-            Ok((ds_ver, dse_ver)) => {
-                let ver = if pid == DS_PID { ds_ver } else { dse_ver };
+        thread::spawn(move || match downloader.get_latest_version(pid) {
+            Ok(ver) => {
                 let _ = tx.send(ProgressUpdate::LatestVersion(ver));
             }
             Err(e) => {
@@ -1002,6 +1019,8 @@ impl DS4UApp {
     pub(crate) fn flash_latest(&mut self) {
         self.stop_input_polling();
 
+        self.firmware.last_flash_path = None;
+
         if !self.acquire_direct_fw() {
             return;
         }
@@ -1018,12 +1037,9 @@ impl DS4UApp {
         self.firmware.status = t!("app.downloading_latest_firmware").to_string();
 
         let handle = thread::spawn(move || {
-            {
-                let c = mlock(&ctrl);
-                c.set_update_mode(true);
-            }
-
-            let mut ctrl = mlock(&ctrl);
+            let flag = mlock(&ctrl).update_mode_flag();
+            mlock(&ctrl).set_update_mode(true);
+            let _guard = UpdateModeGuard(flag);
 
             let fw_data = match downloader.download_latest_firmware(pid, {
                 let tx = tx.clone();
@@ -1038,17 +1054,13 @@ impl DS4UApp {
                 }
             };
 
-            ctrl.set_update_mode(false);
-
+            let mut c = mlock(&ctrl);
+            c.set_update_mode(false);
             let _ = tx.send(ProgressUpdate::Status(t!("app.flashing").to_string()));
-            let tx_flash = tx.clone();
-            let result = ctrl.update_firmware(&fw_data, move |p| {
-                let _ = tx_flash.send(ProgressUpdate::Progress(50 + p / 2));
-            });
-
-            ctrl.set_update_mode(false);
-
-            match result {
+            let tx2 = tx.clone();
+            match c.update_firmware(&fw_data, move |p| {
+                let _ = tx2.send(ProgressUpdate::Progress(50 + p / 2));
+            }) {
                 Ok(_) => {
                     let _ = tx.send(ProgressUpdate::Complete);
                 }
@@ -1062,18 +1074,21 @@ impl DS4UApp {
 
     pub(crate) fn flash_file(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .set_title(t!("app.select_firmware_file"))
-            .add_filter(t!("app.firmware_binary"), &["bin"])
+            .set_title("Select firmware file")
+            .add_filter("Firmware binary", &["bin"])
             .pick_file()
         else {
             return;
         };
+        self.flash_path(path);
+    }
 
-        self.firmware.is_last_flash_file = true;
+    pub(crate) fn flash_path(&mut self, path: std::path::PathBuf) {
+        self.firmware.last_flash_path = Some(path.clone());
         let fw_data = match std::fs::read(&path) {
             Ok(d) => d,
             Err(e) => {
-                self.error_message = t!("app.failed_to_read_file_errmsg", errmsg = e).to_string();
+                self.error_message = format!("Failed to read file: {}", e);
                 return;
             }
         };
@@ -1105,7 +1120,7 @@ impl DS4UApp {
 
             let tx_flash = tx.clone();
             let result = ctrl.update_firmware(&fw_data, move |p| {
-                let _ = tx_flash.send(ProgressUpdate::Progress(50 + p / 2));
+                let _ = tx_flash.send(ProgressUpdate::Progress(p));
             });
 
             ctrl.set_update_mode(false);

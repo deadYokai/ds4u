@@ -20,6 +20,7 @@ fn default_low_battery() -> u8 {
 }
 
 #[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub theme_id: String,
     pub profile: String,
@@ -90,7 +91,14 @@ impl SettingsManager {
     }
 
     pub fn load(&self) -> Settings {
-        self.read().unwrap_or_default()
+        let Ok(json) = fs::read_to_string(&self.path) else {
+            return Settings::default();
+        };
+        serde_json::from_str(&json).unwrap_or_else(|e| {
+            eprintln!("[ds4u] settings.json unreadable ({e}); backed up to settings.json.bak");
+            let _ = fs::copy(&self.path, self.path.with_extension("json.bak"));
+            Settings::default()
+        })
     }
 
     pub fn save(&self, settings: &Settings) {
@@ -106,7 +114,7 @@ impl SettingsManager {
         }
 
         if let Ok(json) = serde_json::to_string_pretty(&out) {
-            let _ = fs::write(&self.path, json);
+            let _ = crate::util::write_atomic(&self.path, json.as_bytes());
         }
     }
 }

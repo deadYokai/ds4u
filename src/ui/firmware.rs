@@ -124,7 +124,9 @@ impl DS4UApp {
                 });
                 ds_row(ui, |ui| {
                     ds_label(ui, "");
-                    if connected && ds_pill_button(ui, c, t!("firmware.refresh_now"), false).clicked() {
+                    if connected
+                        && ds_pill_button(ui, c, t!("firmware.refresh_now"), false).clicked()
+                    {
                         self.refresh_firmware_info();
                         self.firmware.last_flash_result = None;
                     }
@@ -167,12 +169,11 @@ impl DS4UApp {
                     let can_retry = connected && !is_bt;
                     if can_retry && ds_pill_button(ui, c, t!("firmware.retry"), false).clicked() {
                         self.firmware.last_flash_result = None;
-                        if self.firmware.is_last_flash_file {
-                            self.flash_file();
+                        if let Some(path) = self.firmware.last_flash_path.clone() {
+                            self.flash_path(path);
                         } else {
                             self.flash_latest();
                         }
-                        self.firmware.is_last_flash_file = false;
                     }
                     ui.add_space(8.0);
                     if ds_pill_button(ui, c, t!("firmware.dismiss"), false).clicked() {
@@ -227,11 +228,9 @@ impl DS4UApp {
         ds_row(ui, |ui| {
             ds_label(ui, t!("firmware.notice"));
             ui.label(
-                RichText::new(t!(
-                    "firmware.do_not_disconnect_keep_battery"
-                ))
-                .size(15.0)
-                .color(c.warning()),
+                RichText::new(t!("firmware.do_not_disconnect_keep_battery"))
+                    .size(15.0)
+                    .color(c.warning()),
             );
         });
     }
@@ -263,11 +262,9 @@ impl DS4UApp {
         ds_row(ui, |ui| {
             ds_label(ui, t!("firmware.notice"));
             ui.label(
-                RichText::new(t!(
-                    "firmware.do_not_disconnect_during_update"
-                ))
-                .size(15.0)
-                .color(c.warning()),
+                RichText::new(t!("firmware.do_not_disconnect_during_update"))
+                    .size(15.0)
+                    .color(c.warning()),
             );
         });
         if connected && is_bt {

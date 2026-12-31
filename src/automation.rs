@@ -6,8 +6,6 @@ use std::{
     time::{Duration, Instant},
 };
 
-use bluer::{Address, Session};
-
 use crate::{
     dualsense::BatteryInfo,
     inputs::{BTN_OPTIONS, BTN_PS, ControllerState, DPAD_E, DPAD_NEUTRAL, DPAD_W},

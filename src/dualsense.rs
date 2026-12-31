@@ -97,13 +97,35 @@ struct DualSenseInputReport {
     ry: u8,
     z: u8,
     rz: u8,
-    seq_number: u8,
     buttons: [u8; 4],
-    reserved: [u8; 4],
-    gyro: [u16; 3],
-    accel: [u16; 3],
+    gyro: [i16; 3],
+    accel: [i16; 3],
     sensor_timestamp: u32,
-    reserved2: u8,
+    touch: [[u8; 4]; 2],
+}
+
+impl DualSenseInputReport {
+    const MIN_LEN: usize = 40;
+
+    fn parse(d: &[u8]) -> Option<Self> {
+        if d.len() < Self::MIN_LEN {
+            return None;
+        }
+        let i16le = |o: usize| i16::from_le_bytes([d[o], d[o + 1]]);
+        Some(Self {
+            x: d[0],
+            y: d[1],
+            rx: d[2],
+            ry: d[3],
+            z: d[4],
+            rz: d[5],
+            buttons: [d[7], d[8], d[9], d[10]],
+            gyro: [i16le(15), i16le(17), i16le(19)],
+            accel: [i16le(21), i16le(23), i16le(25)],
+            sensor_timestamp: u32::from_le_bytes([d[27], d[28], d[29], d[30]]),
+            touch: [[d[32], d[33], d[34], d[35]], [d[36], d[37], d[38], d[39]]],
+        })
+    }
 }
 
 pub struct PolledInput {
@@ -263,21 +285,15 @@ impl DualSense {
             );
         }
 
-        let d = &buf[offset..];
+        let r = DualSenseInputReport::parse(&buf[offset..size])
+            .ok_or_else(|| anyhow!("Input report too short: {size} bytes"))?;
 
-        let left_x = d[0];
-        let left_y = d[1];
-        let right_x = d[2];
-        let right_y = d[3];
-        let l2 = d[4];
-        let r2 = d[5];
-
-        let dpad = d[7] & 0xf;
+        let (left_x, left_y, right_x, right_y) = (r.x, r.y, r.rx, r.ry);
+        let (l2, r2) = (r.z, r.rz);
+        let [b0, b1, b2, _] = r.buttons;
+        let dpad = b0 & 0xf;
 
         let buttons = {
-            let b0 = d[7];
-            let b1 = d[8];
-            let b2 = d[9];
             let mut b: u32 = 0;
 
             if b0 & 0x10 != 0 {
@@ -344,39 +360,22 @@ impl DualSense {
             b
         };
 
-        let gyro = [
-            i16::from_le_bytes([d[15], d[16]]),
-            i16::from_le_bytes([d[17], d[18]]),
-            i16::from_le_bytes([d[19], d[20]]),
-        ];
-
-        let accel = [
-            i16::from_le_bytes([d[21], d[22]]),
-            i16::from_le_bytes([d[23], d[24]]),
-            i16::from_le_bytes([d[25], d[26]]),
-        ];
-
-        let sensor_timestamp = u32::from_le_bytes([d[27], d[28], d[29], d[30]]);
+        let (gyro, accel, sensor_timestamp) = (r.gyro, r.accel, r.sensor_timestamp);
 
         let mut touch_points = [TouchPoint::default(), TouchPoint::default()];
         let mut touch_count: u8 = 0;
 
         for (i, tp) in touch_points.iter_mut().enumerate() {
-            let base = 32 + i * 4;
-            let b0 = d[base];
-            let active = (b0 & 0x80) == 0;
-
-            if active {
-                let x = (d[base + 1] as u16) | (((d[base + 2] & 0x0f) as u16) << 8);
-                let y = ((d[base + 2] >> 4) as u16) | ((d[base + 3] as u16) << 4);
-
+            let t = r.touch[i];
+            if (t[0] & 0x80) == 0 {
+                let x = (t[1] as u16) | (((t[2] & 0x0f) as u16) << 8);
+                let y = ((t[2] >> 4) as u16) | ((t[3] as u16) << 4);
                 *tp = TouchPoint {
                     active: true,
-                    id: b0 & 0x7f,
+                    id: t[0] & 0x7f,
                     x: x.min(TOUCHPAD_MAX_X - 1),
                     y: y.min(TOUCHPAD_MAX_Y - 1),
                 };
-
                 touch_count += 1;
             }
         }
@@ -539,9 +538,7 @@ impl DualSense {
             0b00000, 0b00100, 0b01010, 0b10101, 0b11011, 0b11111, 0b10001, 0b01110,
         ];
 
-        if n >= PLAYER_LED_PATTERNS.len() as u8 {
-            bail!("Invalid player number");
-        }
+        let n = n.min(7);
 
         let mut buf = self.init_output_report();
         let offset = if self.is_bt { 3 } else { 1 };

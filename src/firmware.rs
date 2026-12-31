@@ -23,18 +23,19 @@ impl FirmwareDownloader {
         Self
     }
 
-    pub fn get_latest_version(&self) -> Result<(String, String)> {
+    pub fn get_latest_version(&self, pid: u16) -> Result<String> {
         let url = format!("{}info.json", FIRMWARE_BASE_URL);
         let info: FirmwareInfo = ureq::get(&url).call()?.body_mut().read_json()?;
 
-        let ds_version = info
-            .dualsense_version
-            .ok_or(anyhow!("DualSense version not found in info.json"))?;
-        let ds_edge_version = info
-            .dualsense_edge_version
-            .ok_or(anyhow!("DualSense Edge version not found in info.json"))?;
-
-        Ok((ds_version, ds_edge_version))
+        match pid {
+            DS_PID => info
+                .dualsense_version
+                .ok_or_else(|| anyhow!("DualSense version not found in info.json")),
+            DSE_PID => info
+                .dualsense_edge_version
+                .ok_or_else(|| anyhow!("DualSense Edge version not found in info.json")),
+            _ => bail!("Unknown product ID"),
+        }
     }
 
     pub fn download_firmware(
@@ -95,14 +96,7 @@ impl FirmwareDownloader {
         pid: u16,
         progress_callback: impl Fn(u32),
     ) -> Result<Vec<u8>> {
-        let (ds_version, ds_edge_version) = self.get_latest_version()?;
-
-        let version = match pid {
-            DS_PID => ds_version,
-            DSE_PID => ds_edge_version,
-            _ => bail!("Unknown product ID"),
-        };
-
+        let version = self.get_latest_version(pid)?;
         self.download_firmware(pid, &version, progress_callback)
     }
 }

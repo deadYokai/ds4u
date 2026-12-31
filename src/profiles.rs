@@ -57,13 +57,17 @@ impl Default for TriggerConfig {
     }
 }
 
+fn clamp_to(v: u8, lo: u8, hi: u8) -> u8 {
+    v.max(lo).min(hi)
+}
+
 impl TriggerConfig {
     pub fn to_effect(&self) -> (u8, [u8; 10]) {
         match self.mode {
             TriggerMode::Off => (DS_TRIGGER_EFFECT_OFF, [0; 10]),
             TriggerMode::Feedback => {
-                let start = self.start.min(9) as usize;
-                let end = self.end.clamp(self.start, 9) as usize;
+                let start = self.start.min(9);
+                let end = clamp_to(self.end, start, 9);
                 let strength = self.strength.clamp(1, 8);
                 let mut active_zones: u16 = 0;
                 let mut strength_zones: u32 = 0;
@@ -93,8 +97,8 @@ impl TriggerConfig {
                 (DS_TRIGGER_EFFECT_WEAPON, p)
             }
             TriggerMode::Bow => {
-                let start = self.start.min(8);
-                let end = self.end.clamp(start + 1, 8);
+                let start = self.start.min(7);
+                let end = clamp_to(self.end, start + 1, 8);
                 let strength = self.strength.clamp(1, 8);
                 let snap = self.snap.unwrap_or(self.strength).clamp(1, 8);
                 let mut p = [0u8; 10];
@@ -127,8 +131,8 @@ impl TriggerConfig {
                 (DS_TRIGGER_EFFECT_GALLOPING, p)
             }
             TriggerMode::Vibration => {
-                let start = self.start.min(9) as usize;
-                let end = self.end.clamp(self.start, 9) as usize;
+                let start = self.start.min(9);
+                let end = clamp_to(self.end, start, 9);
                 let strength = self.strength.clamp(1, 8);
                 let freq = self.frequency.max(1);
                 let mut active_zones: u16 = 0;
@@ -256,6 +260,10 @@ impl TriggerPreset {
     }
 }
 
+fn one() -> f32 {
+    1.0
+}
+
 #[derive(Clone, Deserialize, Serialize)]
 pub struct Profile {
     pub name: String,
@@ -286,9 +294,9 @@ pub struct Profile {
     pub stick_right_deadzone: f32,
     pub trigger_left_deadband: TriggerDeadband,
     pub trigger_right_deadband: TriggerDeadband,
-    #[serde(default)]
+    #[serde(default = "one")]
     pub stick_left_outer_deadzone: f32,
-    #[serde(default)]
+    #[serde(default = "one")]
     pub stick_right_outer_deadzone: f32,
     #[serde(default)]
     pub stick_left_invert_x: bool,
@@ -353,13 +361,6 @@ impl Profile {
             smoothing: self.gyro.smoothing,
             sensitivity: self.gyro.sensitivity * self.gyro_sensetivity,
             ..Default::default()
-        }
-    }
-
-    pub fn to_trigger_effect(&self) -> Option<(u8, [u8; 10])> {
-        match self.trigger_mode {
-            TriggerMode::Off => None,
-            _ => Some(self.trigger_left_config.to_effect()),
         }
     }
 }
@@ -430,7 +431,7 @@ impl ProfileManager {
         let filename = format!("{}.json", Self::sanitize_filename(&profile.name));
         let path = self.profiles_dir.join(filename);
         let json = serde_json::to_string_pretty(profile)?;
-        fs::write(path, json)?;
+        crate::util::write_atomic(&path, json.as_bytes())?;
         Ok(())
     }
 
@@ -468,11 +469,15 @@ impl ProfileManager {
         if let Ok(entries) = fs::read_dir(&self.profiles_dir) {
             for e in entries.flatten() {
                 let path = e.path();
-                if path.extension().and_then(|s| s.to_str()) == Some("json")
-                    && let Ok(json) = fs::read_to_string(&path)
-                    && let Ok(profile) = serde_json::from_str::<Profile>(&json)
-                {
-                    profiles.push(profile);
+                if path.extension().and_then(|s| s.to_str()) == Some("json") {
+                    match fs::read_to_string(&path)
+                        .map_err(|e| e.to_string())
+                        .and_then(|j| {
+                            serde_json::from_str::<Profile>(&j).map_err(|e| e.to_string())
+                        }) {
+                        Ok(profile) => profiles.push(profile),
+                        Err(e) => eprintln!("[ds4u] skipping {}: {e}", path.display()),
+                    }
                 }
             }
         }

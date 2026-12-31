@@ -22,6 +22,7 @@ pub(crate) trait ControllerBackend {
     fn set_haptic_pattern(&self, _pattern: HapticPattern, _strength: u8, _speed: f32) {}
     fn set_gyro(&self, _enabled: bool, _smoothing: f32, _sensitivity: f32) {}
     fn set_input_transform(&self, _transform: InputTransform) {}
+    fn set_trigger_off(&self);
 }
 
 pub(crate) struct DirectBackend(pub Arc<Mutex<DualSense>>);
@@ -51,6 +52,10 @@ impl ControllerBackend for DirectBackend {
 
     fn set_trigger_effects(&self, left: Option<(u8, [u8; 10])>, right: Option<(u8, [u8; 10])>) {
         let _ = mlock(&self.0).set_trigger_effects(left, right);
+    }
+
+    fn set_trigger_off(&self) {
+        let _ = mlock(&self.0).set_trigger_off();
     }
 }
 
@@ -93,5 +98,9 @@ impl ControllerBackend for IpcBackend {
 
     fn set_input_transform(&self, transform: InputTransform) {
         let _ = mlock(&self.0).set_input_transform(transform);
+    }
+
+    fn set_trigger_off(&self) {
+        let _ = mlock(&self.0).set_trigger_off();
     }
 }
